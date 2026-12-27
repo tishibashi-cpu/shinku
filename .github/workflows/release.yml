@@ -1,0 +1,39 @@
+name: release
+# Makes the tag and the GitHub Release of a new version, with its section of CHANGELOG.md as text.
+# Runs when the tests have passed for a push to main and the version in pyproject.toml has no tag yet.
+# Zenodo archives every Release under a DOI that cannot be taken back. To release: raise the version in
+# pyproject.toml and CITATION.cff, and date its section in CHANGELOG.md. A private copy releases nothing.
+on:
+  workflow_run:
+    workflows: [tests]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: release
+jobs:
+  release:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      !github.event.repository.private
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.workflow_run.head_sha }}      # the commit that passed the tests
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.SHA }}
+      - run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)
+          test -n "$version"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "::notice::v$version has a tag already, nothing to release"
+            exit 0
+          fi
+          python3 .github/release_notes.py > notes.md
+          gh release create "v$version" --target "$SHA" --title "Shinku $version" --notes-file notes.md
