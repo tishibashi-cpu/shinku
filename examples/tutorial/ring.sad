@@ -1,0 +1,10 @@
+! The ring of the tutorials (docs/tutorials): 3 GeV, 24 FODO cells, 216 m. Invented.
+MOMENTUM = 3e9;                          ! p0 c [eV]
+MARK   M0  = ();                         ! where the line starts
+DRIFT  D1  = (L=0.3)  D2 = (L=0.8);
+BEND   B   = (L=2.5  ANGLE=0.1308996939);         ! 48 of them: 2 pi
+QUAD   QF  = (L=0.4  K1= 0.31427481)  QD = (L=0.4  K1=-0.26480834);
+SEXT   SF  = (L=0.2  K2= 0.29473421)  SD = (L=0.2  K2=-0.42983823);
+CAVI   RF  = (L=0  VOLT=3e6  HARM=360);
+LINE   CELL1 = (QF D1 SF D1 B D2 QD D1 SD D1 B D2);
+LINE   RING  = (M0 RF 24*CELL1);

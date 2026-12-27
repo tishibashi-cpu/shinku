@@ -1,0 +1,2 @@
+! Moves the invented ring away from the coupling resonance.
+LINE["K1","QF"]=0.375;

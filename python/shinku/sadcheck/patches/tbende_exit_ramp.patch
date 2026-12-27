@@ -1,0 +1,26 @@
+Patch to SAD (https://github.com/KatsOide/SAD), distributed with Shinku.
+SAD is Copyright (c) 1986-2016, KEK Accelerator Laboratory, and is
+distributed under the BSD 3-Clause License; this patch modifies SAD source
+and is provided under the same license. Not endorsed by KEK.
+
+A proposal: the authors of SAD have not confirmed that this is a bug.
+
+tbende (src/tbende.f): radiate in the high-field sub-slice of the exit
+fringe ramp of a bend with ANGLE /= 0 and K1 = 0 in Emittance[].
+
+Apply in the root of a SAD source tree: patch -p1 < tbende_exit_ramp.patch
+Then rebuild SAD (make all).
+
+diff --git a/src/tbende.f b/src/tbende.f
+index 86e48f4..d772e7c 100644
+--- a/src/tbende.f
++++ b/src/tbende.f
+@@ -495,7 +495,7 @@ c      write(*,'(a,1p10g12.4)')'tbende-2 ',cod(1:5)
+           if(n == 0)then
+             call tbendef1(trans,cod,beam,srot,al0,phi0,fb1,rbl,enarad)
+           elseif(n == ndiv+1)then
+-            call tbendef1(trans,cod,beam,srot,al0,phi0,fb2,rbh,.false.)
++            call tbendef1(trans,cod,beam,srot,al0,phi0,fb2,rbh,enarad)
+             alr=f2r
+             phi1=alr*rbl/al0*phi0
+           else

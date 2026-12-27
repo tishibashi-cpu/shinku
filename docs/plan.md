@@ -1,0 +1,48 @@
+# Design and roadmap
+
+## Design
+
+- **SAD lattices as they are.** SAD computes the closed orbit with radiation, the optics and the
+  equilibrium beam; Shinku runs it with small scripts and reads the results from files. SAD itself
+  is not changed.
+- **C++17 core, Python around it.** Rays are traced in C++ (`cpp/kosen`, bounding-volume hierarchy,
+  OpenMP). Data are kept as structures of arrays, so that a GPU version stays possible.
+- **Deterministic where possible.** The first hit of the light is integrated without random numbers;
+  only light after a reflection is Monte Carlo.
+- **Physics from the literature.** Models are written from papers and manuals. No code from
+  Bmad or synrad3d (GPLv3) is used.
+- **Small invented examples.** Tests and most examples use small invented lattices and chambers. The one
+  real machine among the examples is [SuperKEKB](results/superkekb.md). Where other pages mention a
+  real ring, they give relative agreement only.
+
+```
+SAD: lattice, closed orbit, optics
+  |
+  v
+Kosen: photon sources -> direct light -> reflections     sources.md, direct.md, reflection.md
+  |                          |
+  |                          +-> heat load, temperature  heat.md
+  v
+photon flux on the wall                                  photons.md
+  |
+  v
+Kiryu: desorption -> pressure on the wall and beam       kiryu.md
+  |
+  v
+Kagero: beam lifetime                                    kagero.md
+```
+
+## Possible additions
+
+Not promised, and in no fixed order.
+
+- **Kosen:** fringe fields of quadrupoles; misalignments other than DX and DY; finer cells at the
+  boundaries of surfaces; exact ruled surfaces between wall sections; curved perforated plates;
+  roughness on two scales or with a direction; diffraction at low photon energies.
+- **Heat:** temperatures that change with time; thermal conductivity that depends on the
+  temperature; absorption depth of hard photons; output for finite-element programs.
+- **Kiryu:** surfaces at different temperatures; pump-down and saturation of getters; STEP files as
+  input; screens with many openings inside a chamber.
+- **Kagero:** scattered particles followed from a displaced closed orbit; magnet errors of measured
+  size with simulated corrections.
+- **General:** a GPU version.

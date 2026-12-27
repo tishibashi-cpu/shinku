@@ -1,0 +1,50 @@
+# One arc cell of the SuperKEKB positron ring: light, and the pressure under the conditions of
+# Y. Suetsugu, J. Vac. Soc. Jpn. 59 (2016) 100, Fig. 1.
+#   SHINKU_SAD=/path/to/SAD/bin/gs shinku run arc.toml -o out
+
+title = "SuperKEKB LER, one arc cell"
+
+[lattice]
+file = "sler_1802_60_1.sad"
+line = "ASC"
+bend_ramps = true
+
+[beam]
+current = 3.6
+size = "none"
+
+[wall]
+file = "sler_1802_60_1.wall3d"
+range = [1008.8, 1084.95]
+upstream = 60
+precision = { n_theta = 60, tol = 1e-4, tol_shape = 1e-3 }
+
+[parts]
+strip = { s = [1008.8, 1084.95], angle = [174, 186] }   # the side towards the centre of the ring
+
+[light]
+spacing = 2e-2
+reflection = false
+e_min = 0                               # all photons, as in the paper
+
+[dose]                                  # the yield below does not depend on it
+ampere_hours = 1
+
+[[desorption]]
+yields = { CO = { eta0 = 1e-6, alpha = 0 } }
+
+[[pump]]
+name = "getter"
+part = "strip"
+speed = { CO = 9.14 }                   # 0.12 m^3/s for each metre
+
+[pressure]
+gases = ["CO"]
+cell = 0.09
+angles = 16
+rays = 256
+
+[output]
+step = 0.1
+wall3d = false
+save_light = false

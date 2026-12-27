@@ -1,0 +1,55 @@
+# Ring B of rings.toml. It also runs alone, as if the other ring were not there.
+
+title = "Ring B"
+
+[lattice]
+file = "../../toy_ring/toy_ring.sad"
+line = "RING"
+
+[beam]
+current = 0.2
+direction = "-s"
+size = "none"
+
+[wall]
+file = "../ring.wall3d"
+range = [15.6, 22.5]
+upstream = 8.0
+precision = { n_theta = 90 }
+
+[parts]
+port  = { s = [15.9, 16.0], angle = [240, 300] }
+port2 = { s = [21.8, 21.9], angle = [240, 300] }
+
+[light]
+spacing = 4e-3
+photons = 100_000
+
+[[surface]]
+material = "Cu"
+roughness = 0.4e-6
+correlation = 20e-6
+
+[pressure]                      # gases, angles, rays and so on: the same in both files
+cell = 0.05
+angles = 12
+rays = 512
+gases = ["H2", "CO"]
+
+[dose]
+ampere_hours = 100              # each ring its own
+
+[[desorption]]
+yields = "copper"
+
+[[pump]]
+name = "ion pump"
+part = "port"
+speed = { H2 = 0.11, CO = 0.03 }
+gauge = { name = "G1", ratio = { H2 = 0.6, CO = 0.4 } }
+
+[[pump]]
+name = "ion pump 2"
+part = "port2"
+speed = { H2 = 0.11, CO = 0.03 }
+gauge = { name = "G2", ratio = { H2 = 0.6, CO = 0.4 } }

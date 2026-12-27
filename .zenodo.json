@@ -1,0 +1,31 @@
+{
+  "title": "Shinku: vacuum-system simulation for particle accelerators",
+  "description": "<p>Shinku simulates the vacuum system of particle accelerators, directly from SAD lattices: synchrotron radiation in 3D with reflections, the heat load and temperature it causes, gas desorption and the pressure in molecular flow, and the beam lifetime that follows.</p><ul><li><strong>Kosen</strong>: synchrotron radiation from the closed orbit, direct light by deterministic integration and reflections by Monte Carlo, photon flux, heat load and temperature.</li><li><strong>Kiryu</strong>: desorption and pressure on the wall and along the beam, conductances and pumping speeds of chambers of any shape, gauge readings.</li><li><strong>Kagero</strong>: beam lifetime from the residual gas and the Touschek effect.</li></ul><p>The pressure of a vacuum chamber can also be computed on its own, without an accelerator and without SAD. The core is C++17, used from Python or from the command line.</p>",
+  "upload_type": "software",
+  "license": "BSD-3-Clause",
+  "access_right": "open",
+  "language": "eng",
+  "creators": [
+    {
+      "name": "Ishibashi, Takuya",
+      "affiliation": "High Energy Accelerator Research Organization (KEK)",
+      "orcid": "0000-0003-1711-9908"
+    }
+  ],
+  "keywords": [
+    "particle accelerator",
+    "vacuum",
+    "synchrotron radiation",
+    "molecular flow",
+    "beam lifetime",
+    "SAD",
+    "SuperKEKB"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://tishibashi-cpu.github.io/shinku/",
+      "relation": "isDocumentedBy",
+      "scheme": "url"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+! The invented 4 GeV test ring of test_ring.sad (not a real machine) with a
+! 25 cm solenoid region added after the first cell, for testing solenoid
+! fields in the SR sources.
+MOMENTUM = 4e9;
+MARK   M0 =();
+DRIFT  L1 =(L=1.2) L2 =(L=1.0);
+BEND   B  =(L=2 ANGLE=0.0785398163 E1=0.5 E2=0.5 F1=0 FB1=0.2 FB2=0.2 FRINGE=1);
+BEND   ST =(L=0.2 ANGLE=0 K0=2e-4 ROTATE=30 DEG);
+BEND   BV =(L=0.4 ANGLE=0.003 ROTATE=90 DEG F1=0.1 FRINGE=1)
+       BVN=(L=0.4 ANGLE=-0.003 ROTATE=90 DEG F1=0.1 FRINGE=1);
+QUAD   QF =(L=0.4 K1= 0.36) QD =(L=0.4 K1=-0.36) QDT =(L=0.4 K1=-0.36 ROTATE=1 DEG);
+SEXT   SF =(L=0.2 K2=1.0);
+MULT   MS =(L=0.2 K1=0.01 SK0=1e-4 SK1=0.002 DY=5e-4);
+CAVI   C1 =(L=0 VOLT=5e6 HARM=1000);
+LINE   CELL1=(QF L1 B L1 QD L1 B L1);
+LINE   CELLS=(QF SF ST BV BVN B L1 QDT MS L2 B L1);
+! Solenoid region: a field map in 5 cm steps (SOL elements with F1 ramps),
+! skew dipole slices (as for a solenoid tilted against the beam), tilted and
+! offset quadrupole slices, and an end with an offset of the solenoid axis.
+SOL    SIN =(BZ=1.0 BOUND=1 GEO=1 F1=0.02)
+       S1  =(BZ=1.5 F1=0.05) S2=(BZ=1.5 F1=0.05) S3=(BZ=1.0 F1=0.05)
+       S4  =(BZ=0.3 F1=0.05)
+       SOUT=(BZ=0 BOUND=1 DX=1e-3 DY=-5e-4 F1=0.02);
+MULT   MSK =(L=0.05 SK0=1e-4)
+       MQS =(L=0.05 K1=0.005 SK0=1e-4 DY=1e-3 ROTATE=1 DEG);
+DRIFT  DS  =(L=0.05);
+LINE   SOLR=(SIN DS S1 MSK S2 MQS S3 MQS S4 MSK SOUT);
+LINE   RING=(M0 C1 CELLS SOLR 39*CELL1);

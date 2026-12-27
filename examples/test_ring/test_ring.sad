@@ -1,0 +1,19 @@
+! An invented 4 GeV ring (not a real machine) for testing the SR sources:
+! rectangular bends with fringe ramps, a steering bend that makes a closed
+! orbit distortion through all quadrupoles, a sextupole, a pair of vertical
+! bends (in place of one drift, so the cell length is unchanged), a tilted
+! quadrupole and a multipole with skew components.
+MOMENTUM = 4e9;
+MARK   M0 =();
+DRIFT  L1 =(L=1.2) L2 =(L=1.0);
+BEND   B  =(L=2 ANGLE=0.0785398163 E1=0.5 E2=0.5 F1=0 FB1=0.2 FB2=0.2 FRINGE=1);
+BEND   ST =(L=0.2 ANGLE=0 K0=2e-4 ROTATE=30 DEG);
+BEND   BV =(L=0.4 ANGLE=0.003 ROTATE=90 DEG F1=0.1 FRINGE=1)
+       BVN=(L=0.4 ANGLE=-0.003 ROTATE=90 DEG F1=0.1 FRINGE=1);
+QUAD   QF =(L=0.4 K1= 0.36) QD =(L=0.4 K1=-0.36) QDT =(L=0.4 K1=-0.36 ROTATE=1 DEG);
+SEXT   SF =(L=0.2 K2=1.0);
+MULT   MS =(L=0.2 K1=0.01 SK0=1e-4 SK1=0.002 DY=5e-4);
+CAVI   C1 =(L=0 VOLT=5e6 HARM=1000);
+LINE   CELL1=(QF L1 B L1 QD L1 B L1);
+LINE   CELLS=(QF SF ST BV BVN B L1 QDT MS L2 B L1);
+LINE   RING=(M0 C1 CELLS 39*CELL1);

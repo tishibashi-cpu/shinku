@@ -1,0 +1,30 @@
+# Lifetime of the invented ring with the Touschek effect, the momentum acceptance from tracking
+# and random magnet errors:  shinku-kagero touschek.toml   (after python make_wall.py)
+title = "Invented ring, Touschek effect"
+
+[lattice]
+file = "../test_ring/test_ring.sad"
+line = "RING"
+setup = "errors.sad"            # FFS commands: alignment errors, knobs, corrections
+seed = 1                        # of the random numbers in it
+
+[aperture]
+wall = "wall.wall3d"
+
+[beam]
+current = 0.8                   # [A]
+
+[touschek]
+bunches = 800
+bunch_length = 0.008            # measured; emittances and energy spread: those of the lattice
+scan = [5e-10, 1e-9, 5e-9]      # other vertical emittances to try [m]
+
+[tracking]
+turns = 500
+places = 16                     # with a momentum acceptance of their own
+directions = 5                  # of the dynamic aperture
+
+[[pressure]]
+name = "ring"
+value = 1e-7
+gases = { H2 = 0.8, CO = 0.2 }

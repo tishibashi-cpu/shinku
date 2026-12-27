@@ -1,0 +1,103 @@
+# Getting started
+
+## Install
+
+Needed: Linux, Python 3.10 or later, a C++17 compiler with OpenMP (e.g. `g++`), `git` and `pip`.
+Other systems have not been tested; the build passes `-fopenmp` to the compiler, which Apple's
+clang does not accept.
+
+```bash
+git clone https://github.com/tishibashi-cpu/shinku.git
+cd shinku
+python3 -m venv venv && . venv/bin/activate
+pip install ".[plot]"
+```
+
+`pip` builds the C++ module and installs numpy and scipy. Optional packages:
+
+| Extra | Adds | Needed for |
+|---|---|---|
+| `plot` or `kiryu` | matplotlib | figures |
+| `heat` | pyamg | faster solution of large temperature models |
+| `cad` | ezdxf | cross-sections from DXF drawings |
+| `step` | cadquery-ocp | chambers from STEP models |
+| `parquet` | pyarrow | gauge readings in Parquet files |
+| `test` | pytest and what the tests use | running the tests |
+
+Several at once: `pip install ".[plot,heat,cad]"`.
+
+## Without SAD: the pressure in a chamber
+
+```bash
+shinku-kiryu examples/chamber/chamber.toml -o chamber_out
+```
+
+takes about 20 s and prints, for each gas, the pressure on the wall and what every source gives and
+every pump takes:
+
+```
+gas     wall pressure [Pa]: lowest        mean     highest
+H2                       1.739e-09   2.102e-09   2.191e-09
+H2O                      3.129e-08   5.690e-08   6.398e-08
+N2                       2.737e-09   5.535e-09   6.983e-09
+total                    3.576e-08   6.453e-08   7.222e-08
+```
+
+Open `chamber_out/wall.html` in a browser to turn and cut the chamber. To describe your own chamber,
+start from a copy of `chamber.toml`; all entries are in [chambers.md](chambers.md).
+
+Also without SAD: the analysis of gauge readings (`shinku-kiryu gauges`, `scrubbing`, `factor`),
+units (`shinku-kiryu convert 5e-9 mbar`), the wall viewer
+(`shinku-wallview examples/run/ring.wall3d`), reading and building walls, temperatures for a given
+heat load (`examples/heat/beam_pipe.py`), and `shinku run FILE --check`.
+
+## With SAD: from a lattice to the pressure
+
+SAD is needed for everything that starts from a lattice: the light, `shinku run`, `shinku-kagero`,
+`shinku-errors` and `shinku-joints`. Build it from its
+[repository](https://github.com/KatsOide/SAD), then say where it is:
+
+```bash
+export SHINKU_SAD=/path/to/SAD/bin/gs
+shinku-sadcheck
+```
+
+`shinku-sadcheck` compares the radiation of this SAD with theory in two cases; [sadcheck.md](sadcheck.md)
+explains them, what they change in Shinku, and which patches there are. Then:
+
+```bash
+shinku run examples/run/ring.toml --check       # reads the input, draws the wall
+shinku run examples/run/ring.toml -o ring_out   # about a minute
+```
+
+This traces the light of a bend of an invented ring, with reflections, and computes the gas and the
+pressure on the wall and along the beam. The input file is explained in [run.md](run.md).
+
+For the beam lifetime of an invented ring:
+
+```bash
+shinku-kagero examples/lifetime/ring.toml -o lifetime_out
+```
+
+## In Python
+
+```python
+import shinku
+
+r = shinku.load("examples/chamber/chamber.toml").run()
+print(r.report())
+r.plot("wall")
+```
+
+The same for the other input files; [python.md](python.md) shows how to change the input, use the
+results and look at the optics of a ring.
+
+## Where to go next
+
+- One ring from the lattice to the lifetime, with estimates by hand: the [tutorials](tutorials/index.md).
+- What is computed, and why: [physics and methods](theory/index.md).
+- Your own wall: [geometry.md](geometry.md). Read "Coordinates" first: in SAD lattices +y usually
+  points down.
+- The light alone, in Python: [sources.md](sources.md), [direct.md](direct.md),
+  [reflection.md](reflection.md); the temperature: [heat.md](heat.md).
+- How well it agrees with theory and other programs: [benchmarks.md](benchmarks.md).

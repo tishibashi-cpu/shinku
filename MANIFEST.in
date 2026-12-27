@@ -1,0 +1,8 @@
+include CHANGELOG.md CITATION.cff
+recursive-include cpp *.hpp *.cpp CMakeLists.txt
+recursive-include docs *.md *.py *.txt *.png
+recursive-include examples *
+recursive-include benchmarks *
+recursive-include tests *.py
+prune docs/_build
+global-exclude __pycache__ *.py[co]

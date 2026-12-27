@@ -1,0 +1,9 @@
+! An invented 4 GeV FODO ring used in tests (not a real machine).
+MOMENTUM = 4e9;
+MARK   M0 =();
+DRIFT  L1 =(L=1.2);
+BEND   B  =(L=2 ANGLE=0.0785398163 E1=0.5 E2=0.5);
+QUAD   QF =(L=0.4 K1= 0.36) QD =(L=0.4 K1=-0.36);
+CAVI   C1 =(L=0 VOLT=5e6 HARM=1000);
+LINE   CELL1=(QF L1 B L1 QD L1 B L1);
+LINE   RING=(M0 C1 40*CELL1);

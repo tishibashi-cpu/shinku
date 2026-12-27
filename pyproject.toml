@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=77", "pybind11>=2.10"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shinku-sim"
+version = "0.1.0"
+description = "Vacuum-system simulation for accelerators, driven by SAD lattices"
+readme = "README.md"
+license = "BSD-3-Clause"
+license-files = ["LICENSE", "python/shinku/sadcheck/patches/LICENSE.SAD"]
+authors = [{ name = "Takuya Ishibashi" }]
+keywords = ["accelerator", "vacuum", "synchrotron radiation", "SAD", "molecular flow", "beam lifetime"]
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "tomli; python_version < '3.11'"]
+
+[project.scripts]
+shinku = "shinku.run:main"
+shinku-sadcheck = "shinku.sadcheck.cli:main"
+shinku-wallview = "shinku.kosen.view:main"
+shinku-joints = "shinku.kosen.joints:main"
+shinku-kiryu = "shinku.kiryu.cli:main"
+shinku-kagero = "shinku.kagero.cli:main"
+shinku-errors = "shinku.sad.errors:main"
+
+[project.optional-dependencies]
+test = ["pytest", "ezdxf", "matplotlib"]
+plot = ["matplotlib"]
+kiryu = ["matplotlib"]
+cad = ["ezdxf"]
+heat = ["pyamg"]
+step = ["cadquery-ocp"]
+parquet = ["pyarrow"]
+
+[project.urls]
+Repository = "https://github.com/tishibashi-cpu/shinku"
+
+[tool.setuptools.packages.find]
+where = ["python"]
+
+[tool.setuptools.package-data]
+"shinku.sadcheck" = ["patches/*.patch", "patches/LICENSE.SAD"]
+"shinku.kosen" = ["view.html", "heat.html"]
+"shinku.kiryu" = ["view.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 105
+src = ["python", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]

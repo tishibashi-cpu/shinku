@@ -1,0 +1,25 @@
+# Random magnet errors for the invented ring, scaled to a beta beat and a vertical emittance:
+#   shinku-errors error_sets.toml
+#   shinku-kagero touschek.toml --setup error_sets_out/errors_*.sad
+title = "Invented ring"
+seeds = [1, 2, 3, 4]
+
+[lattice]
+file = "../test_ring/test_ring.sad"
+line = "RING"
+setup = "tunes.sad"             # goes into the written files too
+
+# Starting sizes (rms); dx and k1 are scaled together, and so are dy and roll.
+[[error]]
+elements = ["QF", "QD*"]
+dx = 5e-5
+dy = 5e-5
+roll = 1e-3
+k1 = 2e-3
+
+[target]
+beat = 0.03                     # rms, both planes
+emittance_y = 1.5e-9             # [m]
+
+[trim]                          # quadrupoles that set the tunes back
+elements = ["QF", "QD"]

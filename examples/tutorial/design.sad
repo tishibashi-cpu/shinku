@@ -1,0 +1,25 @@
+! Where the strengths in ring.sad come from:  /path/to/SAD/bin/gs design.sad
+MOMENTUM = 3e9;
+MARK   M0  = ();
+DRIFT  D1  = (L=0.3)  D2 = (L=0.8);
+BEND   B   = (L=2.5  ANGLE=0.1308996939);
+QUAD   QF  = (L=0.4  K1= 0.3)  QD = (L=0.4  K1=-0.3);        ! a first guess
+SEXT   SF  = (L=0.2  K2= 0)    SD = (L=0.2  K2= 0);
+CAVI   RF  = (L=0  VOLT=3e6  HARM=360);
+LINE   CELL1 = (QF D1 SF D1 B D2 QD D1 SD D1 B D2);
+LINE   RING  = (M0 RF 24*CELL1);
+
+FFS USE=RING;
+CELL; CALC;                              ! periodic optics
+Print["tunes of the first guess: ", {Twiss["NX","$$$"], Twiss["NY","$$$"]}/2/Pi];
+
+FREE QF QD;                              ! 1. the tunes, with the quadrupoles
+FIT $$$ NX 6.22 NY 4.31;                 !    $$$: the end of the line
+GO;
+Print["K1: ", {LINE["K1","QF"], LINE["K1","QD"]}];
+
+FIX QF QD; FREE SF SD;                   ! 2. the same tunes at dp/p = -1 %, 0 and +1 %
+FIT $$$ NX 6.22 3 NY 4.31 3;             !    (three points): the chromaticity
+GO;
+Print["K2: ", {LINE["K2","SF"], LINE["K2","SD"]}];
+abort;

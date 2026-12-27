@@ -1,0 +1,44 @@
+! Translated from SAD file: test_ring.sad
+
+ 
+parameter[geometry] = closed
+beginning[p0c] = 4e9
+parameter[ptc_exact_model] = true
+
+! Save SAD SOL F1 and other info in a custom attribute in case lattice is back translated to to SAD
+parameter[custom_attribute1] = "marker::sad_f1"
+parameter[custom_attribute1] = "patch::sad_f1"
+parameter[custom_attribute2] = "marker::sad_geo"  
+parameter[custom_attribute2] = "patch::sad_geo"   
+parameter[custom_attribute3] = "marker::sad_bound"
+parameter[custom_attribute3] = "patch::sad_bound" 
+parameter[custom_attribute4] = "marker::sad_bz"
+parameter[custom_attribute4] = "patch::sad_bz"
+parameter[custom_attribute5] = "patch::sad_fshift"
+
+m0: marker
+c1: rfcavity, voltage = 5e6, harmon = 1000, cavity_type = ptc_standard, fringe_type = full
+
+qf: quadrupole, l = 0.4, k1 = 0.36 / 0.4, fringe_type = hard_edge_only
+sf: sextupole, l = 0.2, k2 = 1.0 / 0.2, fringe_type = full
+st: sbend, l = 0.2, dg = 2e-4 / 0.2, ref_tilt = 30  * degrees * -1, fringe_type = hard_edge_only
+bv: sbend, hgap = (0.1)/6, fint = 0.5, l = 0.4, angle = 0.003, ref_tilt = 90  * degrees * -1, fringe_type = sad_full
+bvn: sbend, hgap = (0.1)/6, fint = 0.5, l = 0.4, angle = -0.003, ref_tilt = 90  * degrees * -1, fringe_type = sad_full
+b: sbend, hgap = (0 + 0.2)/6, fint = 0.5, l = 2, angle = 0.0785398163, e1 = 0.5 * 0.0785398163, e2 = 0.5 * 0.0785398163,
+          fringe_type = sad_full
+l1: drift, l = 1.2
+qdt: quadrupole, l = 0.4, k1 = -0.36 / 0.4, tilt = 1  * degrees * -1, fringe_type = hard_edge_only
+ms: sad_mult, l = 0.2, b1 = 0.01, a0 = 1e-4, a1 = 0.002, y_offset_mult = 5e-4, fringe_type = hard_edge_only
+l2: drift, l = 1.0
+
+cells: line = (qf, sf, st, bv, bvn, b, l1, qdt, ms, l2, b, l1)
+
+qd: quadrupole, l = 0.4, k1 = -0.36 / 0.4, fringe_type = hard_edge_only
+
+cell1: line = (qf, l1, b, l1, qd, l1, b, l1)
+
+ring: line = (m0, c1, cells, 39*cell1)
+
+use, ring
+
+ 

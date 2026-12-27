@@ -1,0 +1,15 @@
+# build
+build/
+_build/
+*.o
+*.so
+*.a
+__pycache__/
+*.egg-info/
+.pytest_cache/
+# run outputs
+*.log
+runs/
+# accelerator-specific inputs must never be committed (non-public data stays outside the repository)
+private/
+*.private.*

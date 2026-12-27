@@ -1,0 +1,92 @@
+# Light, gas and pressure in one bend of an invented ring and the straight after it.
+#   SHINKU_SAD=/path/to/SAD/bin/gs shinku run examples/run/ring.toml
+#   shinku run examples/run/ring.toml --check       names and ranges only, draws the wall
+# All entries: docs/run.md. SI units, s in m as in the SAD lattice, pressures in Pa.
+
+title = "Invented ring"
+
+[lattice]
+file = "../toy_ring/toy_ring.sad"
+line = "RING"
+
+[beam]
+current = 0.5
+bunches = 500
+size = "none"                   # closed orbit only; "equilibrium" takes the size from SAD
+
+[wall]
+file = "ring.wall3d"            # written by make_wall.py
+range = [11.0, 20.0]
+upstream = 8.0
+precision = { n_theta = 90 }
+
+[parts]
+ante  = { chamber = "ante" }
+strip = { s = [13.1, 14.9], chamber = "ante" }
+port  = { s = [15.6, 15.7], angle = [240, 300] }
+port2 = { s = [19.0, 19.1], angle = [240, 300] }
+mask  = { s = [18.1, 18.5] }
+
+[light]
+spacing = 4e-3
+photons = 100_000
+
+[[surface]]
+material = "Cu"
+roughness = 0.4e-6
+correlation = 20e-6
+
+[[surface]]
+part = "mask"                   # rougher
+material = "Cu"
+roughness = 1.0e-6
+correlation = 15e-6
+
+[pressure]
+cell = 0.03                     # not longer than half the height of the pipe
+angles = 12
+rays = 512
+gases = ["H2", "CO", "H2O"]
+
+[dose]
+ampere_hours = [100, 1000]
+
+[[desorption]]
+yields = "copper"
+
+[[desorption]]
+part = "ante"
+yields = { H2 = { eta0 = 8e-3, alpha = 0.65 }, CO = { eta0 = 2e-3, alpha = 0.8 } }
+
+[[gas]]                         # the whole wall, a little warmer with beam
+name = "water"
+rate = { H2O = 1e-10 }
+energy = 66
+heating = { loss_factor = 1e9, resistance = 0.2 }
+
+[[gas]]                         # a hot spot
+name = "hot spot"
+part = "mask"
+rate = { CO = 1e-10 }
+energy = 90
+temperature = 380
+
+[[pump]]
+name = "ion pump"
+part = "port"
+speed = { H2 = 0.11, CO = 0.03, H2O = 0.04 }
+gauge = { name = "G1", ratio = { H2 = 0.6, CO = 0.4, H2O = 0.4 } }
+
+[[pump]]
+name = "ion pump 2"
+part = "port2"
+speed = { H2 = 0.11, CO = 0.03, H2O = 0.04 }
+gauge = { name = "G2", ratio = { H2 = 0.6, CO = 0.4, H2O = 0.4 } }
+
+[[pump]]
+name = "getter strip"
+part = "strip"
+sticking = { H2 = 0.008, CO = 0.3, H2O = 0.3 }
+
+[output]
+region = { "bend" = [11.2, 13.2], "mask" = [18.1, 18.5] }

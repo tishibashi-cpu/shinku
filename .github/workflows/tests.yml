@@ -1,0 +1,41 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { python: "3.10", package: ".[test]" }
+          - { python: "3.13", package: "." }
+          - { python: "3.13", package: ".[test,heat,step,parquet]" }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install "${{ matrix.package }}" pytest pytest-xdist
+      # SAD is not available here: the tests that need it are skipped
+      - run: pytest -q -rs -n auto
+        env:
+          OMP_NUM_THREADS: 1
+  cpp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: cmake -S cpp -B build && cmake --build build -j && ctest --test-dir build --output-on-failure
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install ruff && ruff check .

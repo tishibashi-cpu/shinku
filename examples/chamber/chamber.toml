@@ -1,0 +1,83 @@
+# A small vacuum chamber with a turbo pump behind an elbow, a getter pump on a branch
+# and a sample holder in the middle. An invented example: shinku-kiryu chamber.toml
+title = "Small chamber"
+length_unit = "mm"
+speed_unit = "l/s"
+
+[model]
+size = 15            # cells
+rays = 1024          # per cell
+temperature = 293.15 # K
+
+[[part]]             # the chamber: a pipe along z
+name = "chamber"
+shape = 200          # diameter
+length = 400
+
+[[part]]             # a branch to the side; it starts inside the chamber
+name = "branch"
+shape = 100
+length = 200
+start = [0, 0, 280]
+direction = [1, 0, 0]
+ends = ["", "getter"]
+
+[[part]]             # downwards to the turbo pump
+name = "pipe"
+shape = 100
+length = 180
+start = [0, 0, 120]
+direction = [0, -1, 0]
+
+[[part]]
+kind = "bend"
+name = "elbow"
+shape = 100
+radius = 100
+angle = 90
+toward = [0, 0, 1]
+after = "pipe"
+
+[[part]]
+name = "neck"
+shape = 150
+length = 40
+after = "elbow"
+ends = ["", "turbo"]
+
+[[part]]             # an obstacle
+name = "holder"
+kind = "box"
+size = [80, 10, 80]
+center = [0, 0, 280]
+solid = true
+
+[[pump]]
+name = "turbo pump"
+tag = "turbo"
+speed = { H2 = 250, H2O = 300, N2 = 300 }
+
+[[pump]]
+name = "getter pump"
+tag = "getter"
+sticking = { H2 = 0.02, H2O = 0.05, N2 = 0.01 }
+
+[[gas]]              # outgassing [Pa m^3/(s m^2)]; 1 mbar l/(s cm^2) = 1000
+tag = "chamber"
+rate = { H2 = 2e-9, H2O = 2e-8 }
+
+[[gas]]
+tag = "holder"
+rate = { H2O = 5e-7 }
+
+[[gas]]              # a leak [Pa m^3/s]; 1 mbar l/s = 0.1
+name = "leak"
+center = [0, 100, 30]
+radius = 20
+total = { N2 = 1e-9 }
+
+[[line]]
+name = "axis"
+from = [0, 0, 5]
+to = [0, 0, 235]
+n = 60

@@ -1,0 +1,29 @@
+Patch to SAD (https://github.com/KatsOide/SAD), distributed with Shinku.
+SAD is Copyright (c) 1986-2016, KEK Accelerator Laboratory, and is
+distributed under the BSD 3-Clause License; this patch modifies SAD source
+and is provided under the same license. Not endorsed by KEK.
+
+tphrec (src/photons.f): gv1 = tforbitgeo(gv, cod) is already rotated so
+that gv1(:,3) points along the particle; multiplying gv1(:,1:3) by
+(px, py, pz) applied the beam angles a second time. Use the reference frame
+gv instead. (The maintainer of SAD fixed the same bug on 2026-12-18 with
+dpa = dp*gv1(:,3), which is equivalent.)
+
+Apply in the root of a SAD source tree: patch -p1 < tphrec_direction.patch
+Then rebuild SAD (make all).
+
+diff --git a/src/photons.f b/src/photons.f
+index 2eeb9f7..67bfd0d 100644
+--- a/src/photons.f
++++ b/src/photons.f
+@@ -155,7 +155,9 @@
+ c      write(*,'(a,1p10g12.4)')'phrec ',fr,gv1(:,4),gv(:,4)
+ c      write(*,'(1p10g12.4)')cod,xi,pxi,yi,pyi
+       pzi=1.d0+pxy2dpz(cod(2),cod(4))
+-      dpa=dp*matmul(gv1(:,1:3),[cod(2),cod(4),pzi])
++c     gv1 is already rotated so that gv1(:,3) points along (px,py,pz):
++c     applying the angles to gv1 again would double them. Use the reference frame gv.
++      dpa=dp*matmul(gv(:,1:3),[cod(2),cod(4),pzi])
+       c1=( cost*ppx1+sint*ppy1)/pp
+       s1=(-sint*ppx1+cost*ppy1)/pp
+       c2=(c1-s1)*(c1+s1)

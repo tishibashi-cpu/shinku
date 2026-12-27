@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wall</title>
+<style>
+:root{color-scheme:light;--bg:#f6f6f5;--card:#ffffff;--ink:#191919;--ink2:#666;--line:#dcdcda;--grid:#ececea;
+ --a:#257de0;--afill:#dcebfc;--b:#f47230;--mark:#191919;--warn:#fbb315;--bad:#dc3c3d}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111;--card:#191919;--ink:#efefef;--ink2:#9c9c9c;
+ --line:#383838;--grid:#282828;--a:#338ced;--afill:#17314e;--b:#e76624;--mark:#efefef}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+main{max-width:1500px;margin:auto;padding:14px 16px}
+h1{font-size:19px;margin:0 0 2px;font-weight:600}h2{font-size:14px;margin:0 0 6px;font-weight:600}
+.sub{color:var(--ink2);margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-bottom:12px;min-width:0}
+.warn{border-left:4px solid var(--warn)}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.bar label{color:var(--ink2);white-space:nowrap}
+input[type=number]{width:9.5em}input.mm{width:5.5em}
+input,button,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:4px;padding:3px 7px}
+button{cursor:pointer}button:hover{border-color:var(--ink2)}
+canvas{display:block;width:100%;touch-action:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:900px){.two{grid-template-columns:1fr}}
+.wrap{position:relative}.wrap canvas+canvas{position:absolute;inset:0;pointer-events:none}
+.note{color:var(--ink2);font-size:12.5px;margin:5px 0 0;min-height:1.4em}
+.key{display:inline-block;width:16px;height:0;border-top:3px solid;vertical-align:middle;margin-right:5px}
+.scroll{max-height:320px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th{position:sticky;top:0;background:var(--card);text-align:left;color:var(--ink2);font-weight:500}
+th,td{padding:3px 10px 3px 0;border-bottom:1px solid var(--grid);vertical-align:top}
+tr[data-s]{cursor:pointer}tr[data-s]:hover td,tr[data-s]:focus td{background:var(--grid)}
+</style>
+</head>
+<body>
+<main>
+<h1 id="title"></h1>
+<p class="sub" id="legend"></p>
+<div class="card" id="frame"></div>
+<div class="card bar">
+ <label>s [m] <input type="number" id="s" step="any"></label>
+ <button id="prev" title="Previous section (left arrow key)">&#9664; section</button>
+ <button id="next" title="Next section (right arrow key)">section &#9654;</button>
+ <label>shown from <input type="number" id="r0" step="any"></label>
+ <label>to <input type="number" id="r1" step="any"></label>
+ <button id="all">All</button>
+ <label><input type="checkbox" id="pieces"> outline of every chamber piece</label>
+</div>
+<div class="card">
+ <h2>Cuts along the beam</h2>
+ <div class="bar"><label>top view cut at y = <input class="mm" type="number" id="cy" value="0" step="1"> mm</label>
+ <label>side view cut at x = <input class="mm" type="number" id="cx" value="0" step="1"> mm</label></div>
+ <canvas id="long" style="height:430px" role="img" aria-label="Longitudinal cuts of the chamber"></canvas>
+ <p class="note" id="longnote">Click: choose s. Wheel: zoom. Drag: move.</p>
+</div>
+<div class="two">
+ <div class="card"><h2 id="crosshead">Cross-section</h2>
+  <canvas id="cross" style="height:480px" role="img" aria-label="Cross-section of the chamber"></canvas>
+  <p class="note" id="crossnote"></p></div>
+ <div class="card"><h2>3D</h2>
+  <div class="bar"><label>open <select id="open"><option value="1">side</option><option value="2">top or bottom</option><option value="0">not</option></select></label>
+  <label id="whichl">wall <select id="which"></select></label>
+  <label><input type="checkbox" id="true"> true length</label><button id="reset">Reset view</button></div>
+  <div class="wrap"><canvas id="gl" style="height:446px" role="img" aria-label="3D view of the chamber"></canvas><canvas id="over" style="height:446px"></canvas></div>
+  <p class="note" id="glnote"></p></div>
+</div>
+<div class="card" id="diffcard" hidden><h2 id="diffhead"></h2><div class="scroll"><table id="difftab"></table></div></div>
+<div class="card"><h2 id="probhead"></h2><div class="scroll"><table id="probtab"></table></div></div>
+<div class="card"><h2>Sections around s</h2><div class="scroll"><table id="sectab"></table></div></div>
+</main>
+<script>
+"use strict";
+const DATA = /*DATA*/null;
+const $ = id => document.getElementById(id), TAU = 2 * Math.PI;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer;
+
+// ---- walls ----------------------------------------------------------------
+const walls = DATA.walls.map(w => ({...w,
+  shapes: w.shapes.map(q => ({name: q.name, r0: q.r0, a: new Float32Array(bytes(q.a)), p: new Float32Array(bytes(q.p))})),
+  tubes: w.tubes.map(t => ({...t, s: new Float64Array(bytes(t.s))}))}));
+const up = DATA.up || "-y";                    // not given: the usual SAD lattice
+const vy = up === "+y" ? 1 : -1, vx = -vy;     // up = vy * y; right, seen along +s, = vx * x
+
+function radius(q, th) {                       // of a shape about its origin
+  const a = q.a, p = q.p, n = a.length;
+  th = ((th % TAU) + TAU) % TAU;
+  let lo = 0, hi = n;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] <= th) lo = m + 1; else hi = m; }
+  const i = (lo - 1 + n) % n, j = lo % n, x = p[2*i], y = p[2*i+1], dx = p[2*j] - x, dy = p[2*j+1] - y;
+  const r = (x * dy - y * dx) / (Math.cos(th) * dy - Math.sin(th) * dx);
+  return isFinite(r) && r > 0 ? r : Math.hypot(x, y);
+}
+function before(s, z) {                        // last index with s[i] <= z
+  let lo = 0, hi = s.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (s[m] <= z) lo = m + 1; else hi = m; }
+  return lo - 1;
+}
+function cutAt(w, t, z) {                      // {a, b, f, r0} of a tube at z, or null
+  if (z < t.s[0] || z > t.s[t.s.length - 1]) return null;
+  const k = Math.min(before(t.s, z), t.s.length - 2), h = t.s[k+1] - t.s[k], f = h > 0 ? (z - t.s[k]) / h : 1;
+  const a = w.shapes[t.shape[k]], b = w.shapes[t.shape[k+1]];
+  return {a, b, f, k, r0: [0, 1].map(i => (1 - f) * a.r0[i] + f * b.r0[i])};
+}
+const rad = (c, th) => c.f <= 0 ? radius(c.a, th) : c.f >= 1 ? radius(c.b, th) : (1 - c.f) * radius(c.a, th) + c.f * radius(c.b, th);
+function outline(c) {                          // points [x, y] in mm
+  const A = c.f <= 0 ? [c.a] : c.f >= 1 ? [c.b] : [c.a, c.b];
+  let th = A.length === 1 ? Array.from(A[0].a) : Array.from(A[0].a).concat(Array.from(A[1].a)).sort((p, q) => p - q);
+  return th.map(q => { const r = rad(c, q); return [c.r0[0] + r * Math.cos(q), c.r0[1] + r * Math.sin(q)]; });
+}
+const inside = (c, x, y, m = 0) => { const dx = x - c.r0[0], dy = y - c.r0[1]; return Math.hypot(dx, dy) < rad(c, Math.atan2(dy, dx)) - m; };
+// where the line coordinate[axis] = at crosses a shape: [min, max] of the other coordinate
+const crossed = new Map();
+function crossing(w, i, axis, at) {
+  const key = walls.indexOf(w) + "," + i + "," + axis + "," + at;
+  if (crossed.has(key)) return crossed.get(key);
+  const q = w.shapes[i], n = q.a.length, d = at - q.r0[axis];
+  let lo = Infinity, hi = -Infinity;
+  for (let j = 0; j < n; j++) {
+    const k = (j + 1) % n, u = q.p[2*j+axis] - d, v = q.p[2*k+axis] - d;
+    if ((u <= 0) !== (v <= 0)) {
+      const o = 1 - axis, z = q.p[2*j+o] + (q.p[2*k+o] - q.p[2*j+o]) * u / (u - v) + q.r0[o];
+      lo = Math.min(lo, z); hi = Math.max(hi, z);
+    }
+  }
+  const r = lo < hi ? [lo, hi] : null;
+  crossed.set(key, r);
+  return r;
+}
+let S0 = Infinity, S1 = -Infinity, size = 0;
+for (const w of walls) for (const t of w.tubes) { S0 = Math.min(S0, t.s[0]); S1 = Math.max(S1, t.s[t.s.length-1]);
+  for (const i of t.shape) { const q = w.shapes[i]; for (let j = 0; j < q.a.length; j++) size = Math.max(size, Math.abs(q.p[2*j] + q.r0[0]), Math.abs(q.p[2*j+1] + q.r0[1])); } }
+if (DATA.range) { S0 = Math.max(S0, DATA.range[0]); S1 = Math.min(S1, DATA.range[1]); }
+// places to stop at: sections; a step gives one on each side
+const EPS = 1e-9, stops = [];
+{ const all = new Map();
+  for (const w of walls) for (const t of w.tubes) t.s.forEach((s, i) => {
+    if (s < S0 - EPS || s > S1 + EPS) return;
+    const k = Math.round(s * 1e8), edge = w.tubes.length > 1 && t !== w.tubes[0] && (i === 0 || i === t.s.length - 1);
+    const step = edge || (i > 0 && s - t.s[i-1] < EPS); all.set(k, {s, step: step || (all.get(k) || {}).step}); });
+  for (const {s, step} of [...all.values()].sort((a, b) => a.s - b.s)) step ? stops.push(s - 1e-7, s + 1e-7) : stops.push(s);
+}
+
+// ---- state ----------------------------------------------------------------
+const state = {s: 0.5 * (S0 + S1), r0: S0, r1: S1, cx: 0, cy: 0, pieces: false};
+const diff = DATA.diff && {s: new Float64Array(bytes(DATA.diff.s)), d: new Float32Array(bytes(DATA.diff.d)), tol: DATA.diff.tol, places: DATA.diff.places};
+const fmt = (v, n = 5) => (+v.toFixed(n)).toString();
+let queued = false, timer = 0;
+function draw() { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; drawLong(); drawCross(); drawGL(); tables(); sync(); }); } }
+function sync() { for (const k of ["s", "r0", "r1"]) if (document.activeElement !== $(k)) $(k).value = fmt(state[k], k === "s" ? 7 : 5); }
+function setS(s, reveal) {
+  state.s = Math.min(Math.max(s, S0), S1);
+  if (reveal && (state.s < state.r0 || state.s > state.r1)) { const h = (state.r1 - state.r0) / 2; setRange(state.s - h, state.s + h); }
+  draw();
+}
+function setRange(a, b) {
+  if (!(b > a)) return;
+  const w = Math.min(Math.max(b - a, 1e-5), S1 - S0);
+  a = Math.min(Math.max((a + b - w) / 2, S0), S1 - w);
+  state.r0 = a; state.r1 = a + w;
+  clearTimeout(timer); timer = setTimeout(() => { mesh = null; draw(); }, 200);
+  draw();
+}
+
+// ---- drawing helpers --------------------------------------------------------
+function prepare(c) {
+  const d = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+  if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
+  const g = c.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); g.font = "12px system-ui,sans-serif";
+  return [g, W, H, d];
+}
+function ticks(a, b, n) {
+  const raw = (b - a) / n, p = 10 ** Math.floor(Math.log10(raw)), h = [1, 2, 5, 10].map(k => k * p).find(k => k >= raw), out = [];
+  for (let v = Math.ceil(a / h); v * h <= b + 1e-9 * h; v++) out.push(v * h);
+  return [out, Math.max(0, -Math.floor(Math.log10(h) + 1e-9))];
+}
+const layer = document.createElement("canvas");
+// the union of paths: filled, with a line around it only; paths(g) -> [Path2D]
+function union(g, W, H, d, paths, line, fill, width) {
+  layer.width = W * d; layer.height = H * d;
+  const q = layer.getContext("2d"); q.setTransform(d, 0, 0, d, 0, 0);
+  q.strokeStyle = line; q.lineWidth = 2 * width; q.lineJoin = "round";
+  for (const p of paths) q.stroke(p);
+  if (!fill) q.globalCompositeOperation = "destination-out";
+  q.fillStyle = fill || "#000";
+  for (const p of paths) q.fill(p);
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(layer, 0, 0); g.restore();
+}
+function arrow(g, x, y, dx, dy, text) {
+  const n = Math.hypot(dx, dy), u = dx / n, v = dy / n, X = x + dx, Y = y + dy;
+  g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.moveTo(X - 6*u + 4*v, Y - 6*v - 4*u); g.lineTo(X, Y); g.lineTo(X - 6*u - 4*v, Y - 6*v + 4*u); g.stroke();
+  g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, X + 13*u, Y + 10*v);
+}
+
+// ---- cuts along the beam ------------------------------------------------------
+const LM = 64, RM = 14;
+function longPaths(w, axis, at, X, Y) {
+  const out = [];
+  for (const t of w.tubes) {
+    let i = Math.max(before(t.s, state.r0) - 1, 0), j = t.s.length - 1, run = [];
+    const p = new Path2D(), flush = () => { if (run.length > 1) {
+      run.forEach((q, k) => p[k ? "lineTo" : "moveTo"](q[0], q[1])); for (const q of run.reverse()) p.lineTo(q[0], q[2]); p.closePath(); } run = []; };
+    for (; i <= j; i++) {
+      const c = crossing(w, t.shape[i], axis, at);
+      c ? run.push([X(t.s[i]), Y(c[0]), Y(c[1])]) : flush();
+      if (t.s[i] > state.r1) break;
+    }
+    flush(); out.push(p);
+  }
+  return out;
+}
+let hoverS = null;
+function drawLong() {
+  const [g, W, H, d] = prepare($("long")), X = s => Math.min(Math.max(LM + (s - state.r0) / (state.r1 - state.r0) * (W - LM - RM), -1e4), 1e5);
+  const n = diff ? 3 : 2, foot = 34, gap = 24, h = (H - foot - gap * n) / (diff ? 2.7 : 2);
+  const [ts, dec] = ticks(state.r0, state.r1, Math.max(3, W / 130));
+  const panel = (top, height, name) => {
+    g.strokeStyle = css("--grid"); g.lineWidth = 1; g.beginPath();
+    for (const s of ts) { g.moveTo(X(s), top); g.lineTo(X(s), top + height); } g.stroke();
+    g.fillStyle = css("--ink"); g.textAlign = "left"; g.textBaseline = "alphabetic"; g.fillText(name, LM, top - 7);
+  };
+  const yaxis = (vals, dd, Y) => { g.fillStyle = css("--ink2"); g.textAlign = "right"; g.textBaseline = "middle"; g.strokeStyle = css("--grid");
+    for (const v of vals) { g.beginPath(); g.moveTo(LM, Y(v)); g.lineTo(W - RM, Y(v)); g.stroke(); g.fillText(v.toFixed(dd).replace("-", "\u2212"), LM - 6, Y(v)); } };
+  // left of the beam is at the top in the view from above with s to the right
+  [[1, state.cy, -vx, "Top view: x [mm] at y = " + state.cy + " mm"], [0, state.cx, vy, "Side view: y [mm] at x = " + state.cx + " mm (up is at the top)"]].forEach(([axis, at, sign, name], k) => {
+    const top = gap + k * (h + gap); let m = 0;
+    for (const w of walls) for (const t of w.tubes) for (let i = Math.max(before(t.s, state.r0), 0); i < t.s.length; i++) {
+      const c = crossing(w, t.shape[i], axis, at); if (c) m = Math.max(m, Math.abs(c[0]), Math.abs(c[1])); if (t.s[i] > state.r1) break; }
+    m = (m || 10) * 1.1; const Y = v => top + h / 2 - sign * v / m * h / 2;
+    panel(top, h, name);
+    const [v, dd] = ticks(-m, m, 6); yaxis(v, dd, Y);
+    g.save(); g.beginPath(); g.rect(LM, top, W - LM - RM, h); g.clip();
+    const pa = longPaths(walls[0], axis, at, X, Y);
+    g.globalAlpha = .9; union(g, W, H, d, pa, css("--a"), css("--afill"), 1.5); g.globalAlpha = 1;
+    if (state.pieces) { g.strokeStyle = css("--ink2"); g.lineWidth = 1; g.setLineDash([3, 3]); pa.forEach(p => g.stroke(p)); g.setLineDash([]); }
+    if (walls[1]) union(g, W, H, d, longPaths(walls[1], axis, at, X, Y), css("--b"), null, 1.5);
+    g.strokeStyle = css("--ink2"); g.setLineDash([8, 4, 2, 4]); g.lineWidth = 1; g.beginPath(); g.moveTo(LM, Y(0)); g.lineTo(W - RM, Y(0)); g.stroke(); g.setLineDash([]);
+    g.restore();
+  });
+  if (diff) {
+    const top = gap + 2 * (h + gap), hh = .7 * h; let m = 0, i0 = Math.max(before(diff.s, state.r0), 0), i1 = i0;
+    while (i1 < diff.s.length - 1 && diff.s[i1] < state.r1) i1++;
+    for (let i = i0; i <= i1; i++) m = Math.max(m, diff.d[i]);
+    m = Math.max(m * 1.1, .001); const Y = v => top + hh * (1 - v / m);
+    panel(top, hh, "Largest distance between the two outlines [mm]");
+    const [v, dd] = ticks(0, m, 3); yaxis(v, dd, Y);
+    g.save(); g.beginPath(); g.rect(LM, top - 2, W - LM - RM, hh + 4); g.clip(); g.strokeStyle = css("--ink"); g.lineWidth = 1.5; g.beginPath();
+    for (let i = i0; i <= i1; i++) g[i === i0 ? "moveTo" : "lineTo"](X(diff.s[i]), Y(diff.d[i])); g.stroke(); g.restore();
+  }
+  g.fillStyle = css("--ink2"); g.textAlign = "center"; g.textBaseline = "alphabetic";
+  for (const s of ts) g.fillText(s.toFixed(dec).replace("-", "\u2212"), X(s), H - 18); g.fillText("s [m] \u2192", LM + (W - LM - RM) / 2, H - 3);
+  const line = (s, dash) => { g.strokeStyle = css("--mark"); g.lineWidth = dash ? 1 : 1.5; g.setLineDash(dash || []); g.beginPath(); g.moveTo(X(s), gap); g.lineTo(X(s), H - foot); g.stroke(); g.setLineDash([]); };
+  if (state.s >= state.r0 && state.s <= state.r1) line(state.s);
+  if (hoverS !== null) line(hoverS, [2, 3]);
+}
+{ const c = $("long"), S = e => { const b = c.getBoundingClientRect(); return state.r0 + (e.clientX - b.left - LM) / (b.width - LM - RM) * (state.r1 - state.r0); };
+  let down = null;
+  c.addEventListener("wheel", e => { e.preventDefault(); const s = S(e), k = Math.exp(Math.max(-1, Math.min(1, e.deltaY / 300)));
+    setRange(s + (state.r0 - s) * k, s + (state.r1 - s) * k); }, {passive: false});
+  c.addEventListener("pointerdown", e => { down = {x: e.clientX, r0: state.r0, r1: state.r1, moved: false}; c.setPointerCapture(e.pointerId); });
+  c.addEventListener("pointermove", e => {
+    if (down) { const k = (e.clientX - down.x) / (c.clientWidth - LM - RM) * (down.r1 - down.r0); if (Math.abs(e.clientX - down.x) > 4) down.moved = true;
+      if (down.moved) setRange(down.r0 - k, down.r1 - k); return; }
+    const s = S(e); hoverS = s >= state.r0 && s <= state.r1 ? s : null; longNote(); draw(); });
+  c.addEventListener("pointerup", e => { if (down && !down.moved) setS(S(e)); down = null; });
+  c.addEventListener("pointercancel", () => { down = null; });
+  c.addEventListener("pointerleave", () => { hoverS = null; longNote(); draw(); });
+}
+function spans(w, s, axis, at) {               // chamber along the cut, joined pieces: "-30 to 30"
+  let q = []; for (const t of w.tubes) { const c = cutAt(w, t, s); if (!c) continue;
+    const a = crossing(w, t.shape[c.k], axis, at), b = crossing(w, t.shape[c.k+1], axis, at);
+    if (a && b) q.push([0, 1].map(i => (1 - c.f) * a[i] + c.f * b[i])); }
+  q.sort((a, b) => a[0] - b[0]); const out = [];
+  for (const v of q) { const l = out[out.length-1]; if (l && v[0] <= l[1]) l[1] = Math.max(l[1], v[1]); else out.push(v.slice()); }
+  return out.map(v => fmt(v[0], 3) + " to " + fmt(v[1], 3)).join(", ") || "none";
+}
+function longNote() {
+  if (hoverS === null) { $("longnote").textContent = "Click: choose s. Wheel: zoom. Drag: move."; return; }
+  let t = "s = " + fmt(hoverS, 6) + " m"; walls.forEach((w, i) => { t += (walls.length > 1 ? "  |  " + w.name + ": " : "  |  ") + "x " + spans(w, hoverS, 1, state.cy) + " mm, y " + spans(w, hoverS, 0, state.cx) + " mm"; });
+  if (diff) { const i = before(diff.s, hoverS); if (i >= 0) t += "  |  distance " + fmt(diff.d[i], 4) + " mm"; }
+  $("longnote").textContent = t;
+}
+
+// ---- cross-section ------------------------------------------------------------
+const cross = {zoom: 1, ox: 0, oy: 0, map: null};
+function drawCross() {
+  const [g, W, H, d] = prepare($("cross")), cuts = walls.map(w => w.tubes.map(t => cutAt(w, t, state.s)).filter(Boolean)), pts = cuts.map(q => q.map(outline));
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const q of pts.flat()) for (const [x, y] of q) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  $("crosshead").textContent = "Cross-section at s = " + fmt(state.s, 7) + " m, seen along +s (s into the page)";
+  if (!(x1 > x0)) { g.fillStyle = css("--ink2"); g.fillText("No wall here", 20, 30); cross.map = null; return; }
+  x0 = Math.min(x0, 0); x1 = Math.max(x1, 0); y0 = Math.min(y0, 0); y1 = Math.max(y1, 0);
+  const k = Math.min((W - 90) / (x1 - x0), (H - 70) / (y1 - y0)) * cross.zoom, cx = (x0 + x1) / 2 + cross.ox, cy = (y0 + y1) / 2 + cross.oy, mx = W / 2 + 18, my = H / 2 - 10;
+  const X = x => mx + vx * (x - cx) * k, Y = y => my - vy * (y - cy) * k;
+  cross.map = {x: q => cx + vx * (q - mx) / k, y: q => cy - vy * (q - my) / k, k};
+  const range = (f, n) => { const a = f(0), b = f(n); return [Math.min(a, b), Math.max(a, b)]; };
+  g.lineWidth = 1; g.strokeStyle = css("--grid"); g.fillStyle = css("--ink2");
+  const [tx, dx] = ticks(...range(cross.map.x, W), W / 80), [ty, dy] = ticks(...range(cross.map.y, H), H / 60);
+  g.beginPath(); for (const v of tx) { g.moveTo(X(v), 0); g.lineTo(X(v), H - 32); } for (const v of ty) { g.moveTo(42, Y(v)); g.lineTo(W, Y(v)); } g.stroke();
+  const path = q => { const p = new Path2D(); q.forEach(([x, y], i) => p[i ? "lineTo" : "moveTo"](X(x), Y(y))); p.closePath(); return p; };
+  const pa = pts[0].map(path);
+  g.globalAlpha = .9; union(g, W, H, d, pa, css("--a"), css("--afill"), 1.5); g.globalAlpha = 1;
+  if (state.pieces) { g.strokeStyle = css("--ink2"); g.setLineDash([3, 3]); g.lineWidth = 1; pa.forEach(p => g.stroke(p)); g.setLineDash([]); }
+  if (pts[1]) union(g, W, H, d, pts[1].map(path), css("--b"), null, 1.5);
+  g.fillStyle = css("--card"); g.fillRect(0, H - 32, W, 32); g.fillRect(0, 0, 42, H);
+  g.fillStyle = css("--ink2"); g.textAlign = "center"; g.textBaseline = "alphabetic";
+  for (const v of tx) if (X(v) > 50 && X(v) < W - 12) g.fillText(v.toFixed(dx).replace("-", "\u2212"), X(v), H - 18);
+  g.fillText("x [mm]", mx, H - 3); g.textAlign = "right"; g.textBaseline = "middle";
+  for (const v of ty) if (Y(v) > 24 && Y(v) < H - 38) g.fillText(v.toFixed(dy).replace("-", "\u2212"), 38, Y(v));
+  g.fillText("y [mm]", 40, 8);
+  g.strokeStyle = g.fillStyle = css("--ink"); g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(0) - 7, Y(0)); g.lineTo(X(0) + 7, Y(0)); g.moveTo(X(0), Y(0) - 7); g.lineTo(X(0), Y(0) + 7); g.stroke();
+  const ax = W - 62, ay = vy > 0 ? 62 : 30;  // the axes of the lattice
+  g.fillStyle = css("--card"); g.globalAlpha = .85; g.fillRect(W - 118, 2, 116, 88); g.globalAlpha = 1; g.fillStyle = css("--ink");
+  arrow(g, ax, ay, vx * 30, 0, "+x"); arrow(g, ax, ay, 0, -vy * 30, "+y");
+  g.fillText("up \u2191", W - 62 + (vx > 0 ? -22 : 24), ay + (vy > 0 ? -22 : 24));
+}
+function crossNote(e) {
+  let t = "Wheel: zoom. Drag: move. Double click: reset.";
+  if (e && cross.map) { const b = $("cross").getBoundingClientRect(), x = cross.map.x(e.clientX - b.left), y = cross.map.y(e.clientY - b.top);
+    const w = walls[0], hit = w.tubes.filter(q => { const c = cutAt(w, q, state.s); return c && inside(c, x, y); }).map(q => q.name || "main chamber");
+    t = "x = " + fmt(x, 3) + ", y = " + fmt(y, 3) + " mm, " + fmt(Math.hypot(x, y), 3) + " mm from the axis; " + (hit.length ? "inside " + hit.join(", ") : "outside the vacuum"); }
+  $("crossnote").textContent = t;
+}
+{ const c = $("cross"); let down = null;
+  c.addEventListener("wheel", e => { e.preventDefault(); if (!cross.map) return; const b = c.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top;
+    const x = cross.map.x(px), y = cross.map.y(py), k = Math.exp(Math.max(-1, Math.min(1, -e.deltaY / 300))), z = Math.min(Math.max(cross.zoom * k, .5), 2000), r = cross.zoom / z; cross.zoom = z;
+    const cx = cross.map.x(b.width / 2 + 18), cy = cross.map.y(b.height / 2 - 10); cross.ox += (x - cx) * (1 - r); cross.oy += (y - cy) * (1 - r); draw(); }, {passive: false});
+  c.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY, cross.ox, cross.oy]; c.setPointerCapture(e.pointerId); });
+  c.addEventListener("pointermove", e => { if (down && cross.map) { cross.ox = down[2] - vx * (e.clientX - down[0]) / cross.map.k; cross.oy = down[3] + vy * (e.clientY - down[1]) / cross.map.k; draw(); } crossNote(e); });
+  for (const n of ["pointerup", "pointercancel"]) c.addEventListener(n, () => { down = null; });
+  c.addEventListener("pointerleave", () => crossNote());
+  c.addEventListener("dblclick", () => { cross.zoom = 1; cross.ox = cross.oy = 0; draw(); });
+}
+
+// ---- 3D -------------------------------------------------------------------------
+// display axes: X along s, Y up, Z to the right of the beam (right-handed)
+const cam = {yaw: .6, pitch: .45, dist: 0, tx: 0, ty: 0};
+let gl = null, prog, buf, lineBuf, mesh = null;
+const MAXTRI = 1.2e6;
+function initGL() {
+  gl = $("gl").getContext("webgl2", {antialias: true}); if (!gl) return;
+  const sh = (t, src) => { const q = gl.createShader(t); gl.shaderSource(q, src); gl.compileShader(q); if (!gl.getShaderParameter(q, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(q)); return q; };
+  prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, `#version 300 es
+in vec3 p; uniform mat4 m; uniform mat3 r; out vec3 w; out vec3 v; void main(){w=p;v=r*p;gl_Position=m*vec4(p,1.);}`));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float; in vec3 w; in vec3 v; uniform vec4 c; uniform vec4 cut; uniform bool flatc; out vec4 o;
+void main(){ if(dot(w,cut.xyz)>cut.w) discard; if(flatc){o=c;return;} vec3 n=normalize(cross(dFdx(v),dFdy(v)));
+ float l=.38+.42*abs(n.z)+.2*abs(dot(n,normalize(vec3(.5,.8,.3)))); o=vec4(c.rgb*l,1.);}`));
+  gl.linkProgram(prog); gl.useProgram(prog); buf = gl.createBuffer(); lineBuf = gl.createBuffer();
+}
+function buildMesh() {
+  const w = walls[+$("which").value || 0], a = state.r0, b = state.r1, mid = (a + b) / 2, L = 1e3 * (b - a);
+  const T = w.tubes.map(t => ({t, on: t.s[t.s.length-1] > a && t.s[0] < b})).filter(q => q.on).map(q => q.t);
+  let ext = 0; for (const t of T) for (let i = Math.max(before(t.s, a), 0); i < t.s.length && t.s[i] <= b; i++) { const q = w.shapes[t.shape[i]]; for (let j = 0; j < q.p.length; j += 2) ext = Math.max(ext, Math.abs(q.p[j] + q.r0[0]), Math.abs(q.p[j+1] + q.r0[1])); }
+  ext = ext || size; const k = $("true").checked ? 1 : Math.min(1, 9 * ext / L);
+  let base = 72, plan;
+  for (;;) {                                   // rings of every tube, coarser until it fits
+    plan = []; let n = 0;
+    for (const t of T) {
+      const lo = Math.max(a, t.s[0]), hi = Math.min(b, t.s[t.s.length-1]), z = [];
+      const near = T.filter(q => q !== t && q.s[q.s.length-1] > lo && q.s[0] < hi);
+      for (let i = Math.max(before(t.s, lo) - 1, 0); i < t.s.length - 1 && t.s[i] < hi; i++) {
+        const p = Math.max(t.s[i], lo), q = Math.min(t.s[i+1], hi); if (q < p || t.s[i+1] < lo) continue;
+        const at = [p]; for (const o of near) for (let j = Math.max(before(o.s, p), 0); j < o.s.length && o.s[j] < q; j++) if (o.s[j] > p) at.push(o.s[j]);
+        at.sort((x, y) => x - y); at.push(q);
+        for (let j = 0; j + 1 < at.length; j++) if (at[j+1] > at[j] || t.s[i+1] === t.s[i]) z.push([i, at[j], at[j+1]]);
+      }
+      let th = Array.from({length: base}, (_, i) => i / base * TAU);
+      plan.push({t, z, th, near}); 
+      for (const [i] of z) n += 2 * (base + (base > 24 ? Math.min(w.shapes[t.shape[i]].a.length + w.shapes[t.shape[i+1]].a.length, 200) : 0));
+    }
+    if (n < MAXTRI || base <= 12) { plan.n = n; break; } base = Math.floor(base / 2);
+  }
+  if (plan.n > 4 * MAXTRI) return {n: 0, ext, k, L, mid, text: "Too many sections for 3D: zoom in along s."};
+  const out = []; let last = null;
+  for (const {t, z, th, near} of plan) for (const [i, z0, z1] of z) {
+    const A = w.shapes[t.shape[i]], B = w.shapes[t.shape[i+1]], h = t.s[i+1] - t.s[i], step = h <= 0;
+    if (step && A === B) continue;
+    let q = th;
+    if (base > 24) { const add = c => c.a.length <= 100 ? Array.from(c.a) : Array.from(c.a).filter((_, j) => j % Math.ceil(c.a.length / 100) === 0);
+      q = th.concat(add(A), A === B ? [] : add(B)).sort((x, y) => x - y).filter((v, j, u) => !j || v - u[j-1] > 1e-6); }
+    const ends = [z0, z1].map((s, e) => { const f = step ? e : (s - t.s[i]) / h, c = {a: A, b: B, f, r0: [0, 1].map(j => (1 - f) * A.r0[j] + f * B.r0[j])};
+      return q.map(v => { const r = rad(c, v); return [c.r0[0] + r * Math.cos(v), c.r0[1] + r * Math.sin(v)]; }); });
+    const s = (z0 + z1) / 2, others = near.map(o => cutAt(w, o, s)).filter(Boolean), Z = [z0, z1].map(v => 1e3 * (v - mid) * k);
+    for (let j = 0; j < q.length; j++) {
+      const m = (j + 1) % q.length, P = ends[0][j], Q = ends[0][m], R = ends[1][j], U = ends[1][m];
+      if (others.length) { const x = (P[0] + Q[0] + R[0] + U[0]) / 4, y = (P[1] + Q[1] + R[1] + U[1]) / 4; if (others.some(c => inside(c, x, y, 1e-3))) continue; }
+      out.push(Z[0], vy*P[1], vx*P[0], Z[0], vy*Q[1], vx*Q[0], Z[1], vy*U[1], vx*U[0], Z[0], vy*P[1], vx*P[0], Z[1], vy*U[1], vx*U[0], Z[1], vy*R[1], vx*R[0]);
+    }
+  }
+  const v = new Float32Array(out);
+  if (gl) { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW); }
+  return {n: v.length / 3, ext, k, L, mid, w};
+}
+const mul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) o[4*i+j] += a[4*k+j] * b[4*i+k]; return o; };
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+function drawGL() {
+  if (!gl) { $("glnote").textContent = "This browser has no WebGL 2."; return; }
+  if (!mesh) mesh = buildMesh();
+  const c = $("gl"), d = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight; c.width = W * d; c.height = H * d;
+  const half = Math.max(mesh.L * mesh.k / 2, mesh.ext), D = cam.dist || 2.4 * Math.hypot(half * .9, mesh.ext);
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  // screen right, up, and towards the viewer, in display axes
+  const R = [cy, 0, -sy], U = [-sy * sp, cp, -cy * sp], F = [sy * cp, sp, cy * cp];
+  const V = new Float32Array([R[0], U[0], F[0], 0, R[1], U[1], F[1], 0, R[2], U[2], F[2], 0, cam.tx, cam.ty, -D, 1]);
+  const n = D / 300, f = D + 4 * half + 4 * mesh.ext, e = 1 / Math.tan(.36), A = W / H;
+  const M = mul(new Float32Array([e / A, 0, 0, 0, 0, e, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]), V);
+  gl.viewport(0, 0, c.width, c.height); const bg = rgb(css("--card")); gl.clearColor(...bg, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+  const u = q => gl.getUniformLocation(prog, q), loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc);
+  gl.uniformMatrix4fv(u("m"), false, M); gl.uniformMatrix3fv(u("r"), false, new Float32Array([R[0], U[0], F[0], R[1], U[1], F[1], R[2], U[2], F[2]]));
+  const open = +$("open").value, cut = open === 1 ? [0, 0, Math.sign(F[2]) || 1, 0] : open === 2 ? [0, Math.sign(F[1]) || 1, 0, 0] : [0, 0, 0, 1];
+  cut[3] = open === 1 ? cut[2] * vx * state.cx : open === 2 ? cut[1] * vy * state.cy : 1;
+  gl.uniform4fv(u("cut"), cut); gl.uniform1i(u("flatc"), 0); gl.uniform4f(u("c"), ...rgb(css(mesh.w === walls[1] ? "--b" : "--a")), 1);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0); if (mesh.n) gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
+  const z = v => 1e3 * (v - mesh.mid) * mesh.k, ln = [z(state.r0), 0, 0, z(state.r1), 0, 0]; let first = 2;
+  if (mesh.w && state.s >= state.r0 && state.s <= state.r1) for (const t of mesh.w.tubes) { const q = cutAt(mesh.w, t, state.s); if (!q) continue; const p = outline(q);
+    p.forEach((v, i) => { const o = p[(i + 1) % p.length]; ln.push(z(state.s), vy * v[1], vx * v[0], z(state.s), vy * o[1], vx * o[0]); }); }
+  gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(ln), gl.DYNAMIC_DRAW); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+  gl.uniform1i(u("flatc"), 1); gl.uniform4f(u("cut"), 0, 0, 0, 1); gl.uniform4f(u("c"), ...rgb(css("--mark")), 1); gl.drawArrays(gl.LINES, 0, ln.length / 3);
+  const [g, w2, h2] = prepare($("over")); g.strokeStyle = g.fillStyle = css("--ink"); g.lineWidth = 1.5;
+  for (const [v, name] of [[[1, 0, 0], "s"], [[0, vy, 0], "+y"], [[0, 0, vx], "+x"], [[0, 1, 0], "up"]]) {
+    const x = v[0]*R[0] + v[1]*R[1] + v[2]*R[2], y = v[0]*U[0] + v[1]*U[1] + v[2]*U[2];
+    if (name === "up") { g.fillText("up \u2191", 24, 14); continue; }
+    if (Math.hypot(x, y) > .12) arrow(g, 60, h2 - 60, 34 * x, -34 * y, name); }
+  $("glnote").textContent = mesh.text || "Drag: turn. Shift + drag: move. Wheel: zoom. " + (mesh.k < 1 ? "Length drawn " + +(1 / mesh.k).toPrecision(2) + " times shorter than it is." : "True proportions.") + " Thin lines: beam axis and cross-section at s.";
+}
+{ const c = $("gl"); let down = null;
+  c.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); });
+  c.addEventListener("pointermove", e => { if (!down) return; const x = e.clientX - down[0], y = e.clientY - down[1]; down = [e.clientX, e.clientY];
+    if (e.shiftKey) { const q = (cam.dist || 2.4 * Math.hypot(Math.max(mesh.L * mesh.k / 2, mesh.ext) * .9, mesh.ext)) * .75 / c.clientHeight; cam.tx += x * q; cam.ty -= y * q; }
+    else { cam.yaw -= x * .008; cam.pitch = Math.max(-1.55, Math.min(1.55, cam.pitch + y * .008)); } draw(); });
+  for (const n of ["pointerup", "pointercancel"]) c.addEventListener(n, () => { down = null; });
+  c.addEventListener("wheel", e => { e.preventDefault(); if (!mesh) return; cam.dist = (cam.dist || 2.4 * Math.hypot(Math.max(mesh.L * mesh.k / 2, mesh.ext) * .9, mesh.ext)) * Math.exp(Math.max(-1, Math.min(1, e.deltaY / 400))); draw(); }, {passive: false});
+}
+
+// ---- tables ------------------------------------------------------------------------
+function rows(id, head, body) { $(id).innerHTML = "<thead><tr>" + head.map(h => "<th>" + h + "</th>").join("") + "</tr></thead><tbody>" +
+  body.map(([s, r]) => (s === null ? "<tr>" : '<tr tabindex="0" data-s="' + s + '">') + r.map(v => "<td>" + esc(v) + "</td>").join("") + "</tr>").join("") + "</tbody>"; }
+function tables() {
+  const out = []; for (const w of walls) for (const t of w.tubes) { const c = cutAt(w, t, state.s); if (!c) continue;
+    for (let i = Math.max(c.k - 1, 0); i <= Math.min(c.k + 2, t.s.length - 1); i++) { const q = w.shapes[t.shape[i]];
+      out.push([t.s[i], [...(walls.length > 1 ? [w.name] : []), t.name || "main chamber", fmt(t.s[i], 7), t.names[i], q.name, fmt(q.r0[0], 3) + ", " + fmt(q.r0[1], 3)]]); } }
+  rows("sectab", [...(walls.length > 1 ? ["File"] : []), "Chamber", "s [m]", "Section", "Shape", "Origin x, y [mm]"], out);
+}
+document.addEventListener("click", e => { const r = e.target.closest("tr[data-s]"); if (r) jump(r); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.matches && e.target.matches("tr[data-s]")) jump(e.target);
+  if (/INPUT|SELECT/.test(e.target.tagName)) return;
+  if (e.key === "ArrowLeft") { step(-1); e.preventDefault(); } if (e.key === "ArrowRight") { step(1); e.preventDefault(); } });
+function jump(r) { const s = +r.dataset.s; if (r.dataset.w === undefined && r.closest("#sectab")) { setS(s, true); return; }
+  if (state.r1 - state.r0 > 1) setRange(s - .15, s + .15); setS(s, true); $("long").scrollIntoView({block: "nearest"}); }
+function step(d) { let i = before(stops, state.s + (d > 0 ? 2e-8 : -2e-8)); if (d > 0) i++; if (i >= 0 && i < stops.length) setS(stops[i], true); }
+
+// ---- start -------------------------------------------------------------------------
+document.title = DATA.title; $("title").textContent = DATA.title;
+$("legend").innerHTML = walls.map((w, i) => '<span class="key" style="border-color:var(--' + "ab"[i] + ')"></span>' + esc(w.name)).join(" &nbsp; ");
+$("frame").innerHTML = "<b>Coordinates.</b> x, y and s are those of the wall file and of the lattice (right-handed, relative to the reference orbit; in some lattices the beam runs against s). " +
+  (DATA.up ? "Up is " + (up === "+y" ? "+y" : "&minus;y") + ": " : "<b>The file does not say which way is up.</b> Drawn for the usual SAD lattice, up = &minus;y: ") +
+  "seen along +s, +x points to the " + (vx > 0 ? "right" : "left") + " and +y points " + (vy > 0 ? "up" : "<b>down</b>") + ". All pictures have up at the top. " +
+  (DATA.up ? "" : "If the picture is upside down or mirrored compared with the real chamber, the wall does not match the lattice, or up is +y (<code>--up=+y</code>).");
+if (!DATA.up) $("frame").classList.add("warn");
+if (walls.some(w => w.length)) $("frame").innerHTML += " <b>Negative s</b> is the end of the ring: s of the wall file is " +
+  walls.map(w => w.length).filter((v, i, q) => v && q.indexOf(v) === i).map(v => fmt(v, 6)).join(" or ") + " m larger there.";
+if (diff) { $("diffcard").hidden = false; const p = diff.places; $("diffhead").textContent = p.length ? "Places that differ by more than " + fmt(diff.tol, 4) + " mm: " + p.length + (p.length > 200 ? " (the 200 largest are listed)" : "") : "No differences above " + fmt(diff.tol, 4) + " mm";
+  rows("difftab", ["Largest [mm]", "at s [m]", "x [mm]", "y [mm]", "from s [m]", "to s [m]"], p.slice(0, 200).map(q => [q.s, [fmt(1e3 * q.distance, 3), fmt(q.s, 6), fmt(1e3 * q.x, 2), fmt(1e3 * q.y, 2), fmt(q.s0, 6), fmt(q.s1, 6)]])); }
+{ const p = walls.flatMap(w => w.problems.map(q => [q.s, [(q.level === "error" ? "\u2716 " : "\u26a0 ") + q.level, ...(walls.length > 1 ? [w.name] : []), q.where, q.message]]));
+  $("probhead").textContent = p.length ? "Problems found by check_wall: " + p.length : "check_wall found no problems";
+  if (p.length) rows("probtab", ["Level", ...(walls.length > 1 ? ["File"] : []), "Where", "What"], p.slice(0, 500)); }
+$("which").innerHTML = walls.map((w, i) => '<option value="' + i + '">' + esc(w.name) + "</option>").join(""); $("whichl").hidden = walls.length < 2;
+for (const [id, f] of [["s", v => setS(v, true)], ["r0", v => setRange(v, state.r1)], ["r1", v => setRange(state.r0, v)], ["cx", v => { state.cx = v; draw(); }], ["cy", v => { state.cy = v; draw(); }]])
+  $(id).addEventListener("change", e => { const v = e.target.valueAsNumber; if (isFinite(v)) f(v); });
+$("prev").onclick = () => step(-1); $("next").onclick = () => step(1); $("all").onclick = () => setRange(S0, S1);
+$("pieces").onchange = e => { state.pieces = e.target.checked; draw(); };
+$("open").onchange = draw; for (const id of ["which", "true"]) $(id).onchange = () => { mesh = null; cam.dist = 0; draw(); };
+$("reset").onclick = () => { Object.assign(cam, {yaw: .6, pitch: .45, dist: 0, tx: 0, ty: 0}); draw(); };
+window.addEventListener("resize", draw); matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+initGL(); crossNote(); setS(diff && diff.places.length ? diff.places[0].s : state.s); if (diff && diff.places.length && S1 - S0 > 1) setRange(state.s - .15, state.s + .15);
+</script>
+</body>
+</html>

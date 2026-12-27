@@ -1,0 +1,58 @@
+# Tutorial, part 4: light, gas and pressure in one cell of the ring.
+#   shinku run pressure.toml          (after python3 make_wall.py)
+title = "Tutorial ring"
+
+[lattice]
+file = "ring.sad"
+line = "RING"
+
+[beam]
+current = 0.5
+size = "none"
+
+[wall]
+file = "wall.wall3d"
+range = [20.1, 29.1]            # one cell: from the middle between two pumps to the next one
+upstream = 18
+precision = { n_theta = 90 }
+
+[parts]
+port1 = { s = [22.30, 22.40], angle = [50, 130] }      # below; +y points down
+port2 = { s = [26.80, 26.90], angle = [50, 130] }
+
+[light]
+spacing = 5e-3
+photons = 200_000
+e_min = 10                      # [eV]
+
+[[surface]]
+material = "Cu"
+roughness = 0.4e-6
+correlation = 20e-6
+
+[dose]
+ampere_hours = [10, 100, 1000]
+
+[[desorption]]
+yields = "copper"
+
+[[gas]]                         # without beam
+name = "outgassing"
+rate = { H2 = 1e-9, CO = 1e-10 }
+
+[[pump]]
+name = "pump 1"
+part = "port1"
+speed = { H2 = 0.10, CO = 0.06 }        # [m^3/s], at the wall of the chamber
+gauge = { name = "G1", ratio = { H2 = 0.6, CO = 0.6 } }
+
+[[pump]]
+name = "pump 2"
+part = "port2"
+speed = { H2 = 0.10, CO = 0.06 }
+
+[pressure]
+cell = 0.05
+angles = 12
+rays = 512
+gases = ["H2", "CO"]

@@ -1,0 +1,19 @@
+# Two invented rings that cross: one vacuum, two beams.
+#   SHINKU_SAD=/path/to/SAD/bin/gs shinku run examples/run/crossing/rings.toml
+# Each ring has an input file of its own. All entries: docs/run.md, "Two rings".
+
+title = "Two invented rings that cross"
+
+[join]
+crossing_angle = 0.1            # [rad], from the +s of the first ring to that of the second
+common = 1.1                    # [m] to both sides, where one chamber may reach into the other
+
+[[ring]]
+name = "A"
+file = "a.toml"
+s = 19.65                       # the crossing, in the s of this ring
+
+[[ring]]
+name = "B"
+file = "b.toml"
+s = 19.65

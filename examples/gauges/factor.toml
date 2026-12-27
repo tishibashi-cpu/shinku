@@ -1,0 +1,51 @@
+# From the mean of the gauges to the pressure on the beam:  shinku-kiryu factor factor.toml
+# Everything here is invented. See docs/factor.md.
+title = "Invented ring: gauges to beam"
+
+[line]
+length = 384.0
+cell = 0.1
+
+[light]
+file = "light.csv"                  # make_light.py, or light/along_s.csv of "shinku run"
+
+[[duct]]
+ellipse = [0.09, 0.05]              # width and height [m]
+
+[yield]                             # of all gases, falling with the photons per metre
+alpha = 0.7
+vary = [0.3, 1.0]
+
+[mixture]                           # partial pressures relative to each other, as an RGA gives them
+gases = { H2 = 1.0, CO = 0.2, CO2 = 0.02, CH4 = 0.02 }
+where = "unknown"                   # at the gauge or on the beam?
+vary = { CO = [0.6, 1.7], CO2 = [0.5, 2.0] }
+
+[[pump]]
+name = "NEG strip"                  # speed per metre of strip behind its screen
+range = [[1, 30], [40, 126], [136, 186], [196, 300], [310, 383]]
+speed = { H2 = 0.27, CO = 0.16, CO2 = 0.13 }
+vary = [0.5, 2.0]
+
+[[pump]]
+name = "ion pump"                   # one beside each gauge
+s = [20, 75, 130, 190, 250, 310, 360]
+speed = { H2 = 0.3, CO = 0.2, CO2 = 0.2, CH4 = 0.01 }    # at its flange
+port = 0.05                         # conductance from the beam to it [m^3/s], N2
+vary = [0.4, 2.0]                   # slow at low pressure
+vary_port = [0.7, 1.4]
+
+[gauges]
+file = "../lifetime/gauges.csv"
+pump = "ion pump"                   # the gauge sits with it behind the port
+vary = { H2 = [0.89, 1.11] }        # of the sensitivity
+
+[measured]
+file = "../lifetime/gauges.csv"
+
+[[section]]
+name = "first half"
+s = [0, 192]
+[[section]]
+name = "second half"
+s = [192, 384]

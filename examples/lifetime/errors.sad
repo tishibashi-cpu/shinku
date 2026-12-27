@@ -1,0 +1,4 @@
+! Random displacements of all quadrupoles, rms 20 um, and rolls, rms 0.2 mrad.
+DELX RANDOM 20e-6 Q*;
+DELY RANDOM 20e-6 Q*;
+DTHETA RANDOM 2e-4 Q*;

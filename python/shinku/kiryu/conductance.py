@@ -1,0 +1,130 @@
+"""Conductances in molecular flow, and the effective speed of a pump behind them.
+
+Formulas for openings and round tubes, and ``conductance`` for any ``Chamber`` between
+two of its surfaces: molecules enter one with the cosine distribution and are followed
+until they leave through either (test-particle Monte Carlo). C = A (v / 4) W, with the
+area A of the inlet and the part W that gets through.
+
+Conductances here are those between two large volumes, the effect of the inlet
+included. Speeds refer to the gas that arrives at the opening. For a pump at the end of
+a pipe, over the whole outlet of area A:
+
+    1 / S_eff = 1 / S + 1 / C - 1 / (A v / 4),
+
+as the outlet is already in S. With a large volume before the pump the last part
+falls away: ``effective_speed``. Both are estimates; ``speed_at`` follows the molecules
+through the real shape and needs neither.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+from scipy.stats import qmc
+
+from .chamber import Chamber, Shape
+from .gas import mean_speed
+from .port import Port, PortSpeed
+
+
+def aperture(area, gas="N2", temperature=293.15) -> float:
+    """Conductance of an opening in a thin wall [m^3/s]; area [m^2]."""
+    return float(area) * mean_speed(gas, temperature) / 4
+
+
+def tube_transmission(length, diameter) -> float:
+    """Part of the molecules entering a round tube that gets through: A. S. Berman's
+    formula, J. Appl. Phys. 36, 3356 (1965)."""
+    x = 2 * float(length) / float(diameter)         # length / radius
+    if x < 1e-2:
+        return 1 - x / 2 + x * x / 4                # the formula loses its digits here
+    if x > 2e3:
+        return float(8 / (3 * x) - (2 * np.log(x) + 91 / 18) / x**2 + 32 * np.log(x) / (3 * x**3))
+    r = np.sqrt(x * x + 4)
+    top = ((8 - x * x) * r + x**3 - 16) ** 2
+    bottom = 72 * x * r - 288 * np.log(x + r) + 288 * np.log(2)
+    return float(1 + x * x / 4 - x / 4 * r - top / bottom)
+
+
+def tube(length, diameter, gas="N2", temperature=293.15) -> float:
+    """Conductance of a round tube of any length [m^3/s]."""
+    return aperture(np.pi * diameter**2 / 4, gas, temperature) * tube_transmission(length, diameter)
+
+
+def series(*conductances) -> float:
+    """One behind the other, separated by large volumes."""
+    return 1 / sum(1 / c for c in conductances)
+
+
+def effective_speed(speed, *conductances) -> float:
+    """Speed left of a pump behind conductances in series, with large volumes between
+    them [m^3/s]."""
+    return series(speed, *conductances)
+
+
+@dataclass
+class Conductance:
+    """Result of ``conductance``."""
+
+    value: dict             # [m^3/s] by gas
+    error: dict             # standard error
+    transmission: float     # part of the molecules that gets through
+    area: float             # of the inlet [m^2]
+    lost: float             # part that left through gaps
+
+
+def conductance(chamber, inlet, outlet, gases=("H2", "N2", "CO", "CO2"), n=200_000,
+                temperature=293.15, seed=1) -> Conductance:
+    """Between two surfaces of a ``Chamber`` (or a ``Scene`` whose normals point to the
+    gas), by their tags. They must be whole: not partly inside another part."""
+    r = speed_at(chamber, inlet, pumps={outlet: 1.0}, gases=gases, n=n, temperature=temperature,
+                 seed=seed)
+    return Conductance(r.speed, r.error, next(iter(r.pumped.values())), r.openings, r.lost)
+
+
+def speed_at(chamber, inlet, pumps=None, speeds=None, gases=("H2", "N2", "CO", "CO2"),
+             n=200_000, temperature=293.15, seed=1) -> PortSpeed:
+    """Effective speed at a surface ``inlet`` of the pumps behind it, from the
+    geometry. pumps: {tag: sticking}, speeds: {tag: {gas: nominal speed [m^3/s]}}."""
+    scene = chamber.scene() if isinstance(chamber, Chamber) else chamber
+    return Port(scene, pumps, speeds, opening=inlet).speed(gases, n, temperature, seed)
+
+
+def duct(shape, gas="N2", temperature=293.15, n=4096) -> float:
+    """Conductance times length of a long duct [m^4/s]: divide it by the length in m.
+    shape: a ``Shape``, a diameter, or an outline (n, 2) of any form.
+
+    In a long duct of constant section the density on the wall falls linearly, whatever
+    the section (what arrives from both sides averages to it). The flow through a
+    section is then (v / 8) times the integral, over its points and over the directions
+    in its plane, of the distance to the wall. n: points, about 0.2%."""
+    if isinstance(shape, Shape):
+        a = np.unique(np.round(np.concatenate([np.linspace(0, 2 * np.pi, 180, endpoint=False),
+                                               shape.corners() % (2 * np.pi)]), 9))
+        p = shape.radius(a)[:, None] * np.column_stack([np.cos(a), np.sin(a)])
+    elif np.ndim(shape) == 0:
+        return float(np.pi * float(shape) ** 3 / 12 * mean_speed(gas, temperature))
+    else:
+        p = np.asarray(shape, dtype=float)
+    d = np.roll(p, -1, axis=0) - p
+    area = 0.5 * abs(np.sum(p[:, 0] * d[:, 1] - p[:, 1] * d[:, 0]))
+    lo, size = p.min(axis=0), np.ptp(p, axis=0)
+    u = qmc.Sobol(3, seed=1).random(int(2 ** np.ceil(np.log2(n * size.prod() / area))))
+    x = lo + u[:, :2] * size
+    up = (p[:, 1] > x[:, 1:]) != (np.roll(p[:, 1], -1) > x[:, 1:])      # inside: odd crossings
+    with np.errstate(divide="ignore", invalid="ignore"):
+        cross = p[:, 0] + (x[:, 1:] - p[:, 1]) / d[:, 1] * d[:, 0]
+    inside = np.sum(up & (x[:, :1] < cross), axis=1) % 2 == 1
+    x, turn = x[inside], u[inside, 2]
+    total, m = 0.0, 64
+    for k in range(m):
+        phi = 2 * np.pi * (k + turn) / m
+        c, s = np.cos(phi)[:, None], np.sin(phi)[:, None]
+        e = p - x[:, None]
+        det = c * d[:, 1] - s * d[:, 0]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            r = (e[..., 0] * d[:, 1] - e[..., 1] * d[:, 0]) / det
+            f = (e[..., 0] * s - e[..., 1] * c) / det
+        total += np.where((r > 0) & (f >= 0) & (f <= 1), r, np.inf).min(axis=1).mean()
+    return float(mean_speed(gas, temperature) / 8 * area * total * 2 * np.pi / m)

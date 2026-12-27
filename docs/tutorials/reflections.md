@@ -1,0 +1,111 @@
+# 3. Reflections
+
+The mask of [part 2](light.md) keeps the direct light away from the flange and the pump. A part of the
+light is not absorbed where it lands, though, but goes on. This part follows it. The numbers and figures
+come from `part3_reflections.py` in
+[`examples/tutorial`](https://github.com/tishibashi-cpu/shinku/tree/main/examples/tutorial).
+
+## How much copper reflects
+
+```python
+from shinku.kosen.optics import Layer, Reflectivity
+
+copper = Reflectivity.from_layers(Layer("Cu", 8.96))        # density in g/cm^3
+copper(energy, angle)                                       # eV and rad, from the surface
+```
+
+The scattering factors of the elements are downloaded from CXRO (LBNL) at the first use.
+
+![Reflectivity of smooth copper against the photon energy at four angles](img/reflectivity.png)
+
+| Photon energy | at 5 mrad | at 20 mrad | at 69 mrad |
+|---|---|---|---|
+| 30 eV | 0.98 | 0.94 | 0.79 |
+| 100 eV | 0.97 | 0.89 | 0.68 |
+| 300 eV | 0.97 | 0.90 | 0.67 |
+| 1 keV | 0.87 | 0.54 | 0.03 |
+| 3.1 keV (critical energy) | 0.94 | 0.20 | 0.000 |
+
+At grazing angles a metal is a mirror, up to an energy that falls as the angle grows. The dip near
+930 eV is an absorption edge of copper. Our direct light meets the wall at up to 69 mrad, so photons of
+a few hundred eV are reflected, and those of a few keV absorbed. Half of the power of synchrotron
+radiation is above the critical energy, but most of the photons are below it. **Reflections therefore move
+many photons and little power**: they matter for the gas ([part 4](pressure.md)) more than for the
+temperature.
+
+## A smooth wall and a rough one
+
+A real wall is rough. Light that meets it is partly scattered around the direction of the mirror.
+Shinku has two models:
+
+- `kirchhoff` (the default): the wall is a random surface with an rms height `sigma` and a correlation
+  length `corr`, and the light is a wave on it. Good while the slopes, about sigma/corr, are smaller than
+  the angle of the light.
+- `facet`: the wall consists of small mirrors with random slopes, some of which hide others. It keeps its
+  meaning at angles smaller than the slopes.
+
+[Reflection and roughness](../theory/reflection.md) has the formulas. We take a height of 0.4 µm and a
+length of 20 µm, thus slopes of about 28 mrad (√2 sigma/corr).
+
+```python
+from shinku.kosen.reflect import Surface
+
+surface = Surface(copper, sigma=0.4e-6, corr=20e-6)         # model="facet" for the other
+light = ring.light("wall.wall3d", (18, 32), current=0.5, upstream=12, size="none")
+d = light.reflected(surface, n_photons=50_000).deposits
+```
+
+`d` contains what is absorbed, after any number of reflections; `d.order` is that number. The direct
+light is computed once and used for all surfaces.
+
+## Light in the shadow
+
+![Photons absorbed along one cell: direct light, and with reflections from three surfaces](img/reflections_profile.png)
+
+The blue line is the direct light, before any reflection. The table is for one cell, and for the
+0.19 m of shadow behind the mask:
+
+| Wall | Absorbed after a reflection: power | photons | In the shadow: power | photons |
+|---|---|---|---|---|
+| smooth | 10.0 % | 51 % | 2.9 ± 0.1 W | (2.2 ± 0.1) × 10¹⁷ /s |
+| rough, `kirchhoff` | 10.1 % | 52 % | 20.5 ± 0.9 W | (7.0 ± 0.2) × 10¹⁷ /s |
+| rough, `facet` | 7.6 % | 47 % | 10.3 ± 0.5 W | (5.1 ± 0.2) × 10¹⁷ /s |
+
+- Half of the photons are absorbed somewhere else than where they first land, but only a tenth of the
+  power.
+- The shadow is not dark. With a rough wall it absorbs about a third of the photons that the same length
+  of wall absorbs from the direct light in the bend (1.9 × 10¹⁸ /s).
+- Roughness matters most there. A smooth pipe reflects the light at its small angle further along
+  the pipe, over the short shadow; a rough one scatters some of it into the shadow.
+- The two models differ by nearly a factor of two in the power in the shadow. The roughness of a
+  chamber is seldom known well. Take the difference between the models as a part of the uncertainty.
+
+For the rough wall (`kirchhoff`), of the photons absorbed in the shadow, 51 % were reflected once, 19 %
+twice, 9 % three times, and 3 % ten times or more.
+
+## How many macro-photons
+
+The direct light is computed on a regular grid. The reflections are followed at random, with *macro-photons*
+that each stand for many photons, so the results scatter. `d.total()` returns the value and its
+statistical error. For the photons in the shadow, with two different seeds:
+
+| Macro-photons | Seed 1 | Seed 2 |
+|---|---|---|
+| 500 | 6.2 × 10¹⁷ ± 34 % | 5.5 × 10¹⁷ ± 38 % |
+| 5 000 | 6.7 × 10¹⁷ ± 10 % | 6.4 × 10¹⁷ ± 10 % |
+| 50 000 | 7.0 × 10¹⁷ ± 3 % | 6.9 × 10¹⁷ ± 3 % |
+
+The error falls as one over the square root of the number: ten times more photons, three times less
+error. How many are needed depends on the place you ask about. The power on the whole cell is known to
+better than 0.1 % when that on a small shaded spot is still a guess.
+
+The statistical error says nothing about the reflectivity, the roughness or the shape of the wall.
+Those are usually the larger errors.
+
+## Try it
+
+- Add 3 nm of oxide: `Reflectivity.from_layers([Layer("Cu2O", 6.0, 3e-9), Layer("Cu", 8.96)])`.
+  Which photons notice it?
+- Make the outer wall of the mask rougher than the rest, with a dictionary of surfaces.
+
+Next: [gas and pressure](pressure.md).

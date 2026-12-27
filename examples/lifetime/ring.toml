@@ -1,0 +1,52 @@
+# Lifetime of an invented 4 GeV ring from the residual gas:  shinku-kagero ring.toml
+# (python make_wall.py writes the wall first)
+title = "Invented ring"
+
+[lattice]
+file = "../test_ring/test_ring.sad"
+line = "RING"
+
+[aperture]
+wall = "wall.wall3d"
+range = [0.8, 1.25]             # 95 % range of a factor on twice the action
+momentum = 0.007                # not more than this, e.g. the dynamic aperture
+
+[beam]
+current = 0.8                   # [A]
+other_lifetime = 3600           # e.g. Touschek [s]
+measured_lifetime = 3400        # to compare with [s]
+
+# Moved in from 4 mm: replaces the wall 0.3 m around it
+[[collimator]]
+name = "V1"
+s = 100.01
+y = [-0.003, 0.003]
+replace = 0.3
+
+# Later entries take the place of earlier ones.
+[[pressure]]
+name = "ring"
+gauges = "gauges.csv"
+factor = 2.0                    # mean pressure on the beam / reading
+range = [0.5, 2.0]              # 95 % range of a factor on it
+gases = { H2 = 0.80, CO = 0.18, CO2 = 0.02 }
+current = 0.5                   # read at this current ...
+base = 0.5e-8                   # ... with this pressure without beam
+
+[[pressure]]
+name = "RF cavities"            # no gauges there: assumed, and tried with other values
+s = [370, 6]                    # through s = 0
+value = 3e-7
+gases = { H2 = 0.5, CO = 0.5 }
+range = [0.33, 3.3]
+scan = [1e-7, 3e-7, 1e-6]
+
+[[section]]
+name = "RF cavities"
+s = [370, 6]
+[[section]]
+name = "first half"
+s = [6, 192]
+[[section]]
+name = "second half"
+s = [192, 370]

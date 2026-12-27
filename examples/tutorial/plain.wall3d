@@ -1,0 +1,62 @@
+! Invented chamber without masks
+! Coordinates: x, y, s [m] of the lattice, right-handed, relative to the reference orbit.
+! Seen along +s with up at the top, +x points to the right and +y points down.
+! up = -y
+! joint = 4.2, "F1"
+! joint = 8.7, "F2"
+! joint = 13.2, "F3"
+! joint = 17.7, "F4"
+! joint = 22.2, "F5"
+! joint = 26.7, "F6"
+! joint = 31.2, "F7"
+! joint = 35.7, "F8"
+! joint = 40.2, "F9"
+! joint = 44.7, "F10"
+! joint = 49.2, "F11"
+! joint = 53.7, "F12"
+! joint = 58.2, "F13"
+! joint = 62.7, "F14"
+! joint = 67.2, "F15"
+! joint = 71.7, "F16"
+! joint = 76.2, "F17"
+! joint = 80.7, "F18"
+! joint = 85.2, "F19"
+! joint = 89.7, "F20"
+! joint = 94.2, "F21"
+! joint = 98.7, "F22"
+! joint = 103.2, "F23"
+! joint = 107.7, "F24"
+! joint = 112.2, "F25"
+! joint = 116.7, "F26"
+! joint = 121.2, "F27"
+! joint = 125.7, "F28"
+! joint = 130.2, "F29"
+! joint = 134.7, "F30"
+! joint = 139.2, "F31"
+! joint = 143.7, "F32"
+! joint = 148.2, "F33"
+! joint = 152.7, "F34"
+! joint = 157.2, "F35"
+! joint = 161.7, "F36"
+! joint = 166.2, "F37"
+! joint = 170.7, "F38"
+! joint = 175.2, "F39"
+! joint = 179.7, "F40"
+! joint = 184.2, "F41"
+! joint = 188.7, "F42"
+! joint = 193.2, "F43"
+! joint = 197.7, "F44"
+! joint = 202.2, "F45"
+! joint = 206.7, "F46"
+! joint = 211.2, "F47"
+! joint = 215.7, "F48"
+&place section = 0.0, "", "race_45x25" /
+&place section = 216.0, "", "race_45x25" /
+
+&shape_def
+  name = "race_45x25"
+  r0 = 0.0, 0.0
+  v(1) = 0.045, 0.0
+  v(2) = 0.019999999999999997, 0.025, 0.025
+  v(3) = 0.0, 0.025
+/

@@ -1,0 +1,302 @@
+"""Chambers without an accelerator, conductances, the line, and the command."""
+
+import json
+import re
+
+import numpy as np
+import pytest
+
+from shinku.kiryu.chamber import (  # noqa: E402
+    Chamber,
+    circle,
+    ellipse,
+    polygon,
+    racetrack,
+    read_stl,
+    rectangle,
+    refine,
+)
+from shinku.kiryu.cli import main  # noqa: E402
+from shinku.kiryu.conductance import (  # noqa: E402
+    aperture,
+    conductance,
+    duct,
+    effective_speed,
+    speed_at,
+    tube,
+    tube_transmission,
+)
+from shinku.kiryu.gas import mean_speed  # noqa: E402
+from shinku.kiryu.line import Line  # noqa: E402
+from shinku.kiryu.model import Model, write_profile  # noqa: E402
+
+
+def volume(v, f):
+    c = v[f]
+    return -np.einsum("ij,ij->", c[:, 0], np.cross(c[:, 1], c[:, 2])) / 6     # normals inwards
+
+
+def closed(f):
+    e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
+    there, back = {tuple(q) for q in e}, {tuple(q[::-1]) for q in e}
+    return len(there) == len(e) and there == back
+
+
+def test_shapes():
+    a = np.linspace(0, 2 * np.pi, 20001)
+    for shape, area in [(circle(0.2), np.pi * 0.01), (rectangle(0.2, 0.1), 0.02),
+                        (ellipse(0.2, 0.1), np.pi * 0.005),
+                        (racetrack(0.2, 0.1), 0.01 + np.pi * 0.0025),
+                        (racetrack(0.1, 0.2), 0.01 + np.pi * 0.0025),
+                        (polygon([(1, -1), (1, 1), (-1, 1), (-1, -1)]), 4)]:
+        r = shape.radius(a)
+        assert 0.5 * np.trapezoid(r**2, a) == pytest.approx(area, rel=1e-6)
+    with pytest.raises(ValueError, match="seen from the origin"):
+        polygon([(1, 0), (2, 0), (2, 1)])
+
+
+def test_parts_are_closed_and_have_their_volume():
+    ch = Chamber(96)
+    ch.pipe("cone", 0.1, 0.3, to=0.05, direction=(1, 1, 0)).box("box", (0.1, 0.2, 0.3))
+    ch.bend("bend", rectangle(0.04, 0.03), 0.2, 90, toward=(0, 1, 0))
+    want = {"cone": np.pi / 12 * 0.3 * (0.01 + 0.005 + 0.0025), "box": 0.006,
+            "bend": 0.04 * 0.03 * 0.2 * np.pi / 2}
+    for name, (v, f, t) in ch._mesh.items():
+        assert closed(f)
+        assert volume(v, f) == pytest.approx(want[name], rel=2e-3)
+        v2, f2, t2 = refine(v, f, t, 0.02)
+        assert closed(f2)
+        assert volume(v2, f2) == pytest.approx(volume(v, f), rel=1e-9)
+        c = v2[f2]
+        assert np.linalg.norm(c - np.roll(c, 1, axis=1), axis=2).max() <= 0.02
+    # the inside is known for every kind
+    b = ch.bodies["bend"]
+    p = b.place(np.array([0.0, 0.0199, 0.0201, 0]), np.array([0.0149, 0, 0, 0.0151]),
+                np.full(4, 0.1))
+    assert list(b.depth(p) > 0) == [True, True, False, False]
+
+
+def test_tube_formulas():
+    for x, w in [(0.1, 0.9524), (1, 0.6720), (2, 0.5142), (10, 0.1910), (100, 0.0253)]:
+        assert tube_transmission(x, 2) == pytest.approx(w, abs=6e-5)     # known values
+    for x in (1e-2, 2e3):       # the parts join
+        assert tube_transmission(x * 0.9999, 2) == pytest.approx(
+            tube_transmission(x * 1.0001, 2), rel=1e-3)
+    assert tube(1000, 0.1) == pytest.approx(duct(0.1) / 1000, rel=1e-3)
+    assert effective_speed(1.0, 1.0, 1.0) == pytest.approx(1 / 3)
+    # 1 cm^2, nitrogen at 20 C: 11.8 l/s
+    assert aperture(1e-4) == pytest.approx(11.77e-3, rel=2e-3)
+
+
+def test_duct_of_any_section():
+    v = mean_speed("N2")
+    assert duct(circle(0.1)) == pytest.approx(np.pi / 12 * 1e-3 * v, rel=2e-3)
+    # a square: the integral of the chords in closed form
+    square = 4 * 1e-3 * (np.log(1 + 2**0.5) + (1 - 2**0.5) / 3) * v / 8
+    assert duct(rectangle(0.1, 0.1)) == pytest.approx(square, rel=3e-3)
+    # an outline that is not seen from one point, and does not depend on the way round
+    u = np.array([(0, 0), (3, 0), (3, 3), (2, 3), (2, 1), (1, 1), (1, 3), (0, 3)]) * 0.01
+    assert duct(u) == pytest.approx(duct(u[::-1]), rel=3e-3)
+
+
+def test_conductance_and_reciprocity():
+    ch = Chamber().pipe("a", 0.1, 0.1, ends=("in", "a")).pipe(
+        "b", rectangle(0.12, 0.05), 0.1, after="a", ends=(None, "out"))
+    one = conductance(ch, "in", "out", ["N2", "H2"], n=60_000)
+    back = conductance(ch, "out", "in", ["N2"], n=60_000)
+    assert one.lost < 1e-4
+    assert one.value["N2"] == pytest.approx(back.value["N2"],
+                                           abs=4 * np.hypot(one.error["N2"], back.error["N2"]))
+    assert one.value["H2"] / one.value["N2"] == pytest.approx(
+        mean_speed("H2") / mean_speed("N2"))
+    t = Chamber(96).pipe("t", 0.1, 0.2, ends=("in", "out"))
+    r = conductance(t, "in", "out", ["N2"], n=60_000)
+    assert r.value["N2"] == pytest.approx(tube(0.2, 0.1), rel=0.02)
+    # joined by after: a bend and pipes, nothing left between them
+    e = Chamber().pipe("a", 0.1, 0.1, ends=("in", None)).bend("b", 0.1, 0.1, 90, after="a").pipe(
+        "c", 0.1, 0.1, after="b", ends=(None, "out"))
+    r = conductance(e, "in", "out", ["N2"], n=20_000)
+    assert r.lost < 1e-4
+    assert 0.85 < r.transmission / tube_transmission(0.2 + 0.05 * np.pi, 0.1) < 1.0
+    with pytest.raises(ValueError, match="already follows"):
+        e.pipe("d", 0.1, 0.1, after="a")
+
+
+def branch():
+    ch = Chamber().pipe("main", 0.1, 0.4, ends=("gas", "main"))
+    return ch.pipe("port", 0.06, 0.2, start=(0, 0, 0.2), direction=(1, 0, 0), ends=(None, "pump"))
+
+
+def test_branch_is_one_volume():
+    m = Model(branch(), 0.02, 256)
+    assert m.exchange.lost < 1e-5
+    # the wall without the opening of the branch (two cylinders that cross)
+    y = np.linspace(-0.03, 0.03, 20001)
+    hole = np.trapezoid(2 * np.sqrt(0.03**2 - y**2) / np.sqrt(1 - (y / 0.05) ** 2), y)
+    n = 48 / np.pi * np.sin(np.pi / 48)          # polygon instead of a circle
+    assert m.area("main") == pytest.approx(np.pi * 0.1 * 0.4 * n + np.pi * 0.0025 - hole, rel=5e-3)
+    m.pump("p", "pump", speed={"N2": 0.05, "H2": 0.05})
+    m.leak("in", {"N2": 1e-7}, tag="gas").outgassing({"main": {"H2": 1e-8}})
+    r = m.solve()
+    p = r.at([(0, 0, 0.05), (0.18, 0, 0.2), (0.5, 0, 0)][:2])
+    assert p["total"] == pytest.approx(p["N2"] + p["H2"])
+    # the pump sees Q / S; the chamber more, by the pipe between
+    k = m.patches.select("pump")
+    cells = np.unique(m.patches.strip_patch[k])
+    a = m.exchange.area[cells]
+    assert (r["N2"].pressure[cells] @ a) / a.sum() == pytest.approx(1e-7 / 0.05, rel=1e-9)
+    assert 0.9 * 1e-7 / 0.05 < p["N2"][1] < p["N2"][0]
+    assert sum(q[3] for q in r.balance() if q[1] == "pump" and q[0] == "H2") == pytest.approx(
+        1e-8 * m.area("main"), rel=1e-9)
+    with pytest.warns(UserWarning, match="not inside"):
+        assert np.isnan(r.at([(0.5, 0, 0)])["N2"][0])
+
+
+def test_no_pump_same_pressure_and_obstacle():
+    ch = Chamber().box("room", (0.3, 0.2, 0.2)).box("block", (0.1, 0.1, 0.1), solid=True)
+    m = Model(ch, 0.05, 256)
+    assert m.area("block") == pytest.approx(0.06, rel=0.02)
+    assert m.area("room") == pytest.approx(0.32, rel=0.02)
+    assert m.exchange.lost == 0
+    # weakly pumped: one pressure Q / S everywhere, also in front of the block
+    m.pump("all", "room", speed={"N2": 1e-4}).leak("q", {"N2": 1e-6}, tag="block")
+    r = m.solve()
+    assert r.wall() == pytest.approx(np.full(len(m.patches), 0.01), rel=1e-3)
+    assert ch.depth([(0, 0, 0), (0.1, 0, 0), (0.2, 0, 0)])[1] > 0
+    assert np.all(ch.depth([(0, 0, 0), (0.2, 0, 0)]) < 0)
+
+
+def test_speed_behind_a_pipe():
+    ch = Chamber().pipe("t", 0.1, 0.1, ends=("in", "pump"))
+    r = speed_at(ch, "in", speeds={"pump": {"N2": 0.1}}, gases=["N2"], n=60_000)
+    # the end of the tube is the pump: 1/S = 1/C + 1/S0 - 1/(opening)
+    want = 1 / (1 / tube(0.1, 0.1) + 1 / 0.1 - 1 / aperture(np.pi * 0.0025))
+    assert r.speed["N2"] == pytest.approx(want, rel=0.02)
+
+
+def test_mesh_and_stl(tmp_path):
+    ch = Chamber().box("room", (0.1, 0.1, 0.1))
+    ch.scene().write_stl(tmp_path / "room.stl")
+    c = read_stl(tmp_path / "room.stl")
+    text = "solid x\n" + "".join(
+        "facet normal 0 0 0\nouter loop\n" + "".join(f"vertex {p[0]} {p[1]} {p[2]}\n" for p in q)
+        + "endloop\nendfacet\n" for q in 1e3 * c) + "endsolid x\n"
+    (tmp_path / "mm.stl").write_text(text)
+    for name, scale in [("room.stl", 1.0), ("mm.stl", 1e-3)]:
+        m = Chamber().stl("room", tmp_path / name, scale)
+        m.mark("pump", (0.05, 0, 0), (1e-3, 0.2, 0.2)).mark("leak", (-0.05, 0, 0), 0.02)
+        q = Model(m, 0.025, 128)
+        assert q.exchange.lost == 0
+        assert q.area("pump") == pytest.approx(0.01, rel=0.03)
+        assert 0 < q.area("leak") < 0.002
+    with pytest.raises(ValueError, match="no surface in its region"):
+        ch.mark("nowhere", (1, 1, 1), 0.01).scene(0.05)
+
+
+def test_line():
+    # even gas, a pump at each end: parabola
+    n, L, c, q, S = 400, 10.0, 0.1, 1e-8, 0.05
+    a = Line(np.linspace(0, L, n + 1), c).source(q, (0, L)).pump(S, 0.0).pump(S, L)
+    p, s = a.solve(), a.s
+    # (the pumps sit in the middle of the first and last cell)
+    assert p == pytest.approx(q * L / 2 / S + q / (2 * c) * s * (L - s), rel=7e-3)
+    # even pump and gas: q / S'; a lump of gas falls as cosh to the closed end
+    b = Line(np.linspace(0, L, n + 1), c).source(q, (0, L)).pump(0.1, (0, L))
+    assert b.solve() == pytest.approx(np.full(n, q / 0.1))
+    d = Line(np.linspace(0, L, n + 1), c).source(1e-7, 5.0).pump(0.1, (0, L)).solve()
+    assert d[320] / d[280] == pytest.approx(np.cosh(1.9875) / np.cosh(2.9875), rel=1e-3)
+    # a ring does not know where it was cut
+    e = np.linspace(0, L, n + 1)
+    here = Line(e, c, ring=True).source(1e-7, 3.0).pump(S, 9.0).solve()
+    there = Line(e, c, ring=True).source(1e-7, 8.0).pump(S, 4.0).solve()
+    assert np.roll(here, n // 2) == pytest.approx(there)
+    assert here.max() - here.min() == pytest.approx(1e-7 / c / (1 / 4 + 1 / 6), rel=2e-2)
+    with pytest.raises(ValueError, match="nothing pumps"):
+        Line([0, 1, 2], 1.0).solve()
+
+
+FILE = """
+title = "T piece </script>"
+length_unit = "mm"
+speed_unit = "l/s"
+[model]
+size = 25
+rays = 64
+[[part]]
+name = "main"
+shape = 100
+length = 300
+ends = ["in", ""]
+[[part]]
+name = "port"
+shape = { rectangle = [60, 40] }
+length = 150
+start = [0, 0, 150]
+direction = [1, 0, 0]
+ends = ["", "pump"]
+[[pump]]
+tag = "pump"
+speed = { N2 = 50, H2 = 60 }
+[[gas]]
+tag = "main"
+rate = { H2 = 1e-8 }
+[[gas]]
+name = "leak"
+tag = "in"
+total = { N2 = 1e-8 }
+[[line]]
+name = "axis"
+from = [0, 0, 10]
+to = [0, 0, 290]
+n = 5
+[[curve]]
+name = "to the pump"
+points = [[0, 0, 20], [0, 0, 150], [140, 0, 150]]
+step = 30
+[[speed]]
+at = "in"
+n = 2000
+"""
+
+
+def test_command(tmp_path, capsys):
+    (tmp_path / "t.toml").write_text(FILE)
+    assert main([str(tmp_path / "t.toml"), "-o", str(tmp_path / "out")]) == 0
+    out = capsys.readouterr().out
+    assert "effective speed at in" in out and "leak" in out and "H2" in out
+    rows = (tmp_path / "out" / "axis.csv").read_text().splitlines()
+    assert rows[0] == "s_m,p_H2_Pa,p_N2_Pa,p_total_Pa" and len(rows) == 6
+    rows = (tmp_path / "out" / "to the pump.csv").read_text().splitlines()
+    assert rows[0] == "s_m,x_m,y_m,z_m,p_H2_Pa,p_N2_Pa,p_total_Pa,n_H2_m-3,n_N2_m-3"
+    assert len(rows) == 11 and rows[-1].startswith("0.27,0.14,0,0.15,")
+    page = (tmp_path / "out" / "wall.html").read_text()
+    assert page.count("</script>") == 1 and "&lt;/script&gt;" in page
+    data = json.loads(re.search(r"const D=(\{.*\}),\$=", page).group(1))
+    assert list(data["p"]) == ["total", "H2", "N2"] and "pump" in data["tags"]
+    vtk = (tmp_path / "out" / "wall.vtk").read_text()
+    assert "SCALARS p_total_Pa float 1" in vtk
+    # mistakes are named
+    for old, new, text in [('shape = 100', 'shap = 100', "unknown entry shap"),
+                           ('tag = "pump"\n', 'tag = "pmp"\n', "pmp"),
+                           ('"l/s"', '"l/h"', "speed_unit"),
+                           ('step = 30\n', "step = 30\nn = 4\n", "step or n"),
+                           ('length = 300\n', "", "length is missing")]:
+        (tmp_path / "bad.toml").write_text(FILE.replace(old, new))
+        assert main([str(tmp_path / "bad.toml"), "-o", str(tmp_path / "bad")]) == 1
+        assert text in capsys.readouterr().err
+
+
+def test_figures(tmp_path):
+    pytest.importorskip("matplotlib").use("Agg")
+    from shinku.kiryu import plots
+
+    m = Model(branch(), 0.03, 64).pump("p", "pump", speed={"N2": 0.05, "H2": 0.05})
+    r = m.outgassing({"main": {"H2": 1e-8, "N2": 1e-9}}).solve()
+    q = r.along((0, 0, 0.01), (0, 0, 0.39), 5, 256)
+    write_profile(tmp_path / "p.csv", q)
+    ax = plots.plot_pressure(q, unit="mbar", measured=([0.1], [1e-7]))
+    assert len(ax.get_lines()) == 4
+    assert ax.get_lines()[0].get_ydata() == pytest.approx(0.01 * q["total"])
+    plots.plot_wall(r, "H2")
+    plots.plot_balance(r)
+    plots.plot_speeds({"a": {"H2": 1.0, "N2": 0.5}, "b": {"H2": 0.7}})
