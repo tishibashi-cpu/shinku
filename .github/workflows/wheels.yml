@@ -1,0 +1,40 @@
+name: wheels
+# Builds and tests the packages for PyPI: a wheel for each system and Python, and the source. Uploads nothing.
+on:
+  push:
+    branches: [main]
+    paths: [setup.py, pyproject.toml, MANIFEST.in, "cpp/**", .github/workflows/wheels.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wheels:
+    if: ${{ !github.event.repository.private }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install cibuildwheel && cibuildwheel --output-dir dist
+      - uses: actions/upload-artifact@v6
+        with:
+          name: dist-${{ matrix.os }}
+          path: dist/
+  source:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install build twine && python -m build --sdist && twine check --strict dist/*
+      - uses: actions/upload-artifact@v6
+        with:
+          name: dist-source
+          path: dist/

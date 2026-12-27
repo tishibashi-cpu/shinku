@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "shinku-sim"
 version = "0.1.0"
 description = "Vacuum-system simulation for accelerators, driven by SAD lattices"
-readme = "README.md"
+dynamic = ["readme"]            # setup.py: README.md with full links
 license = "BSD-3-Clause"
 license-files = ["LICENSE", "python/shinku/sadcheck/patches/LICENSE.SAD"]
 authors = [{ name = "Takuya Ishibashi" }]
@@ -33,7 +33,9 @@ step = ["cadquery-ocp"]
 parquet = ["pyarrow"]
 
 [project.urls]
+Documentation = "https://tishibashi-cpu.github.io/shinku/"
 Repository = "https://github.com/tishibashi-cpu/shinku"
+Changelog = "https://github.com/tishibashi-cpu/shinku/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 where = ["python"]
@@ -46,6 +48,23 @@ where = ["python"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.cibuildwheel]
+build = "cp3{10,11,12,13,14}-*"
+skip = "*-musllinux_*"
+test-extras = ["test"]
+test-requires = ["pytest-xdist"]
+test-environment = { OMP_NUM_THREADS = "1" }
+# what runs the C++ module, with every Python; all tests with one of them (below)
+test-command = "cd {project} && pytest -q -n auto tests/test_scene.py tests/test_wall3d.py tests/test_reflect.py"
+
+[tool.cibuildwheel.macos]
+before-all = "brew install libomp"
+environment = { MACOSX_DEPLOYMENT_TARGET = "15.0" }      # that of Homebrew's libomp on the runner
+
+[[tool.cibuildwheel.overrides]]
+select = "cp313-*"
+test-command = "cd {project} && pytest -q -rs -n auto"
 
 [tool.ruff]
 line-length = 105
