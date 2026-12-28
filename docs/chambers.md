@@ -5,7 +5,7 @@ file, say where gas enters and where it is pumped, and get the pressure everywhe
 wall and inside, in free molecular flow and steady state.
 
 ```bash
-pip install -e ".[kiryu]"
+pip install "shinku-sim[plot]"
 shinku-kiryu examples/chamber/chamber.toml -o out
 ```
 

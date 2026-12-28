@@ -29,13 +29,16 @@ Documentation as a web site: <https://tishibashi-cpu.github.io/shinku/>. Questio
 
 ## Installation
 
-Needs Linux or macOS, Python 3.10 or later and a C++17 compiler with OpenMP (on macOS
-`brew install libomp`).
+```bash
+pip install "shinku-sim[plot]"        # then: import shinku
+```
+
+The name on PyPI is `shinku-sim`; the package `shinku` there is another project. Ready-built for Python
+3.10 to 3.14 on Linux and on macOS 15 or later (Apple silicon), without a compiler. The examples below
+are in the repository:
 
 ```bash
-git clone https://github.com/tishibashi-cpu/shinku.git
-cd shinku
-pip install ".[plot]"
+git clone https://github.com/tishibashi-cpu/shinku.git && cd shinku
 ```
 
 SAD is needed for everything that starts from a lattice. What works without it, the optional

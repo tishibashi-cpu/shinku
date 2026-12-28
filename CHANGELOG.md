@@ -3,8 +3,9 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
-## 0.1.1 (not released yet)
+## 0.1.1 (2026-12-28)
 
+- On PyPI as `shinku-sim`, ready-built for Linux and for macOS with Apple silicon.
 - Builds on macOS with Apple's clang and Homebrew's OpenMP library.
 
 ## 0.1.0 (2026-12-28)

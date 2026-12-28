@@ -1,7 +1,7 @@
 # One input file for light, gas and pressure
 
 ```bash
-pip install -e ".[kiryu]"
+pip install "shinku-sim[plot]"
 export SHINKU_SAD=/path/to/SAD/bin/gs
 shinku run ring.toml --check        # names, ranges and files; draws the wall; no SAD needed
 shinku run ring.toml                # results in the folder ring/ (or -o folder)

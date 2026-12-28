@@ -2,18 +2,32 @@
 
 ## Install
 
-Needed: Linux or macOS, Python 3.10 or later, a C++17 compiler with OpenMP, `git` and `pip`. On Linux
-`g++` is enough; on macOS Apple's clang needs OpenMP from Homebrew (`brew install libomp`). The tests
-that need no SAD pass on both (macOS with Apple silicon). Windows has not been tested.
+```bash
+python3 -m venv venv && . venv/bin/activate
+pip install "shinku-sim[plot]"
+```
+
+The name on PyPI is `shinku-sim`, in Python it is `import shinku`; the package `shinku` on PyPI is another
+project. Ready-built for Python 3.10 to 3.14 on Linux (x86-64 and ARM) and on macOS 15 or later (Apple
+silicon). The examples are in the repository:
 
 ```bash
-git clone https://github.com/tishibashi-cpu/shinku.git
-cd shinku
-python3 -m venv venv && . venv/bin/activate
+git clone https://github.com/tishibashi-cpu/shinku.git && cd shinku
+```
+
+### From the source
+
+For the newest state of the repository, or another system: a C++17 compiler with OpenMP is needed. On Linux
+`g++` is enough; on macOS Apple's clang needs OpenMP from Homebrew (`brew install libomp`). Windows has not
+been tested. In the cloned folder:
+
+```bash
 pip install ".[plot]"
 ```
 
-`pip` builds the C++ module and installs numpy and scipy. Optional packages:
+### Optional packages
+
+numpy and scipy are always installed. More:
 
 | Extra | Adds | Needed for |
 |---|---|---|
@@ -24,7 +38,7 @@ pip install ".[plot]"
 | `parquet` | pyarrow | gauge readings in Parquet files |
 | `test` | pytest and what the tests use | running the tests |
 
-Several at once: `pip install ".[plot,heat,cad]"`.
+Several at once: `pip install "shinku-sim[plot,heat,cad]"`.
 
 ## Without SAD: the pressure in a chamber
 
