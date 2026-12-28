@@ -3,7 +3,7 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
-## 0.1.2 (not released yet)
+## 0.1.2 (2026-12-28)
 
 - Several threads without OpenMP. The wheels for macOS brought an OpenMP library of their own, and with
   Anaconda's Python the program could stop ("OMP: Error #15") or hang. `OMP_NUM_THREADS` still sets the number of threads.
