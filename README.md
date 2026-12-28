@@ -1,5 +1,7 @@
 # Shinku
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25700961.svg)](https://doi.org/10.5281/zenodo.25700961)
+
 Shinku (Japanese for "vacuum") is a vacuum-system simulation toolkit for particle
 accelerators: synchrotron radiation and the heat it leaves, gas and pressure, and the beam
 lifetime that follows. It works directly from
@@ -109,6 +111,11 @@ sphinx-build -W docs docs/_build/html        # open docs/_build/html/index.html
 ## Citation
 
 Please cite Shinku as given in [CITATION.cff](CITATION.cff) ("Cite this repository" on GitHub).
+
+> T. Ishibashi, *Shinku: vacuum-system simulation for particle accelerators*, Zenodo,
+> [doi:10.5281/zenodo.25700961](https://doi.org/10.5281/zenodo.25700961).
+
+This DOI always leads to the newest version; each version also has its own on that page.
 
 ## License
 

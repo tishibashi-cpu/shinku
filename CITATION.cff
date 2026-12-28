@@ -7,6 +7,7 @@ authors:
     given-names: Takuya
     orcid: "https://orcid.org/0000-0003-1711-9908"
     affiliation: "High Energy Accelerator Research Organization (KEK)"
+doi: 10.5281/zenodo.25700961                 # all versions
 version: 0.1.0
 date-released: 2026-12-28
 license: BSD-3-Clause
