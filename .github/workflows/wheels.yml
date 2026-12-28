@@ -31,10 +31,11 @@ jobs:
           name: dist-${{ matrix.os }}
           path: dist/
   anaconda:
-    # Anaconda's numpy and scipy load libraries of their own next to that of the wheel
+    # Next to Anaconda's OpenMP library, 0.1.1 stopped with "OMP: Error #15" or hung
     needs: wheels
     if: ${{ !github.event.repository.private }}
     runs-on: macos-15
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash -el {0}
@@ -47,7 +48,18 @@ jobs:
       - uses: actions/download-artifact@v7
         with: { name: dist-macos-15, path: dist }
       - run: conda install -y numpy=1.26 scipy=1.13 matplotlib scikit-learn
-      - run: pip install dist/*cp312*.whl && shinku-kiryu examples/chamber/chamber.toml -o chamber_out
+      - run: pip install dist/*cp312*.whl
+      - run: |
+          python - <<'EOF'
+          import ctypes, os, sys
+          import numpy as np
+          from sklearn.cluster import KMeans
+          from shinku.kiryu.cli import main
+          print("threads:", ctypes.CDLL(os.path.join(sys.prefix, "lib", "libomp.dylib")).omp_get_max_threads())
+          KMeans(2, n_init=1).fit(np.random.rand(20000, 2))
+          assert main(["examples/chamber/chamber.toml", "-o", "chamber_out"]) == 0
+          KMeans(2, n_init=1).fit(np.random.rand(20000, 2))
+          EOF
   source:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest

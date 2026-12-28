@@ -6,7 +6,7 @@ second number.
 ## 0.1.2 (not released yet)
 
 - Several threads without OpenMP. The wheels for macOS brought an OpenMP library of their own, and with
-  Anaconda's Python the program stopped ("OMP: Error #15"). `OMP_NUM_THREADS` still sets the number of threads.
+  Anaconda's Python the program could stop ("OMP: Error #15") or hang. `OMP_NUM_THREADS` still sets the number of threads.
 - Ready-built for macOS 11 or later (before: 15). Building from source needs no OpenMP on any system.
 - Asks for scipy 1.12 or later, without which temperatures and pressures stopped with an error, and numpy 1.24 or
   later; the tests also run with these oldest versions.
