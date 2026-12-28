@@ -33,6 +33,20 @@ Documentation as a web site: <https://tishibashi-cpu.github.io/shinku/>. Questio
 pip install "shinku-sim[plot]"        # then: import shinku
 ```
 
+`[plot]` also installs matplotlib, for the figures; the calculations and tables work without it
+(`pip install shinku-sim`). Other optional packages are added the same way, several at once as in
+`"shinku-sim[plot,heat]"`:
+
+| Extra | Adds | Needed for |
+|---|---|---|
+| `plot` | matplotlib | figures |
+| `heat` | pyamg | faster solution of large temperature models |
+| `cad` | ezdxf | cross-sections from DXF drawings |
+| `step` | cadquery-ocp | chambers from STEP models |
+| `parquet` | pyarrow | gauge readings in Parquet files |
+
+The quotes keep the shell from reading the brackets as a pattern.
+
 The name on PyPI is `shinku-sim`; the package `shinku` there is another project. Ready-built for Python
 3.10 to 3.14 on Linux and on macOS 15 or later (Apple silicon), without a compiler. The examples below
 are in the repository:
@@ -41,8 +55,8 @@ are in the repository:
 git clone https://github.com/tishibashi-cpu/shinku.git && cd shinku
 ```
 
-SAD is needed for everything that starts from a lattice. What works without it, the optional
-packages and a first calculation: [Getting started](docs/getting_started.md). The
+SAD is needed for everything that starts from a lattice. What works without it, building from
+the source and a first calculation: [Getting started](docs/getting_started.md). The
 [tutorials](docs/tutorials/index.md) take one small ring from the lattice to the beam lifetime, and
 [physics and methods](docs/theory/index.md) explains what is computed.
 
