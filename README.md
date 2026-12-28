@@ -48,7 +48,7 @@ pip install "shinku-sim[plot]"        # then: import shinku
 The quotes keep the shell from reading the brackets as a pattern.
 
 The name on PyPI is `shinku-sim`; the package `shinku` there is another project. Ready-built for Python
-3.10 to 3.14 on Linux and on macOS 15 or later (Apple silicon), without a compiler. The examples below
+3.10 to 3.14 on Linux and on macOS 11 or later (Apple silicon), without a compiler. The examples below
 are in the repository:
 
 ```bash

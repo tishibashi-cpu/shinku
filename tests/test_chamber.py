@@ -5,6 +5,7 @@ import re
 
 import numpy as np
 import pytest
+from scipy.integrate import trapezoid
 
 from shinku.kiryu.chamber import (  # noqa: E402
     Chamber,
@@ -50,7 +51,7 @@ def test_shapes():
                         (racetrack(0.1, 0.2), 0.01 + np.pi * 0.0025),
                         (polygon([(1, -1), (1, 1), (-1, 1), (-1, -1)]), 4)]:
         r = shape.radius(a)
-        assert 0.5 * np.trapezoid(r**2, a) == pytest.approx(area, rel=1e-6)
+        assert 0.5 * trapezoid(r**2, a) == pytest.approx(area, rel=1e-6)
     with pytest.raises(ValueError, match="seen from the origin"):
         polygon([(1, 0), (2, 0), (2, 1)])
 
@@ -132,7 +133,7 @@ def test_branch_is_one_volume():
     assert m.exchange.lost < 1e-5
     # the wall without the opening of the branch (two cylinders that cross)
     y = np.linspace(-0.03, 0.03, 20001)
-    hole = np.trapezoid(2 * np.sqrt(0.03**2 - y**2) / np.sqrt(1 - (y / 0.05) ** 2), y)
+    hole = trapezoid(2 * np.sqrt(0.03**2 - y**2) / np.sqrt(1 - (y / 0.05) ** 2), y)
     n = 48 / np.pi * np.sin(np.pi / 48)          # polygon instead of a circle
     assert m.area("main") == pytest.approx(np.pi * 0.1 * 0.4 * n + np.pi * 0.0025 - hole, rel=5e-3)
     m.pump("p", "pump", speed={"N2": 0.05, "H2": 0.05})

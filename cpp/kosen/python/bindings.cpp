@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "kosen/bvh.hpp"
+#include "kosen/parallel.hpp"
 #include "kosen/scene.hpp"
 
 namespace py = pybind11;
@@ -69,8 +70,7 @@ class Mesh {
     std::int64_t* ip = tri.mutable_data();
     {
       py::gil_scoped_release release;
-#pragma omp parallel for schedule(dynamic, 256)
-      for (py::ssize_t i = 0; i < n; ++i) {
+      kosen::parallel_for(n, [&](std::int64_t i) {
         Ray r{{o[3 * i], o[3 * i + 1], o[3 * i + 2]}, {d[3 * i], d[3 * i + 1], d[3 * i + 2]}};
         auto h = bvh_.closest(r, t_min, std::numeric_limits<double>::infinity(),
                               skip.empty() ? -1 : skip[i]);
@@ -78,7 +78,7 @@ class Mesh {
         ip[i] = h.tri;
         up[i] = h.u;
         vp[i] = h.v;
-      }
+      });
     }
     return py::make_tuple(t, tri, u, v);
   }
@@ -190,8 +190,7 @@ class PyScene {
     std::int64_t* pp = prim.mutable_data();
     {
       py::gil_scoped_release release;
-#pragma omp parallel for schedule(dynamic, 256)
-      for (py::ssize_t i = 0; i < n; ++i) {
+      kosen::parallel_for(n, [&](std::int64_t i) {
         Ray r{{o[3 * i], o[3 * i + 1], o[3 * i + 2]}, {d[3 * i], d[3 * i + 1], d[3 * i + 2]}};
         auto h = so.empty() ? scene_.closest(r, t_min)
                             : scene_.closest(r, t_min, std::numeric_limits<double>::infinity(),
@@ -205,7 +204,7 @@ class PyScene {
         np[3 * i] = h.normal.x;
         np[3 * i + 1] = h.normal.y;
         np[3 * i + 2] = h.normal.z;
-      }
+      });
     }
     return py::make_tuple(t, obj, prim, tag, u, v, nrm);
   }

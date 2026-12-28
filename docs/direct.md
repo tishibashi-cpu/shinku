@@ -31,7 +31,7 @@ hits = direct_light(src, table, wall, current=1.0, beam=beam)
 
 `shinku.kosen.wall.Wall` holds vertices and triangles in SAD's global frame
 (`LINE["GX".."GCHI3"]`) and a bounding volume hierarchy (C++, binned surface
-area heuristic) for closest-hit ray queries, run in parallel with OpenMP.
+area heuristic) for closest-hit ray queries, run on several threads.
 Walls come from STL files (ASCII or binary, e.g. exported from CAD) or from
 cross-sections (polygons in the local x, y of the reference orbit at given
 s, joined by straight quadrilaterals).

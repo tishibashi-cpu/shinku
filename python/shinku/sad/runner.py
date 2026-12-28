@@ -2,7 +2,8 @@
 
 A script reports results with lines of the form ``RES key value [value ...]``
 (``Print["RES key ", x]`` in SADScript). Everything else in SAD's output is
-kept as the log.
+kept as the log. SAD folds lines of more than about 130 characters and the values behind the fold
+are lost: print long lists one value at a time.
 """
 
 from __future__ import annotations

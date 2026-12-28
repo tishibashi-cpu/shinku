@@ -8,7 +8,7 @@ pip install "shinku-sim[plot]"
 ```
 
 The name on PyPI is `shinku-sim`, in Python it is `import shinku`; the package `shinku` on PyPI is another
-project. Ready-built for Python 3.10 to 3.14 on Linux (x86-64 and ARM) and on macOS 15 or later (Apple
+project. Ready-built for Python 3.10 to 3.14 on Linux (x86-64 and ARM) and on macOS 11 or later (Apple
 silicon). The examples are in the repository:
 
 ```bash
@@ -17,13 +17,15 @@ git clone https://github.com/tishibashi-cpu/shinku.git && cd shinku
 
 ### From the source
 
-For the newest state of the repository, or another system: a C++17 compiler with OpenMP is needed. On Linux
-`g++` is enough; on macOS Apple's clang needs OpenMP from Homebrew (`brew install libomp`). Windows has not
-been tested. In the cloned folder:
+For the newest state of the repository, or another system: a C++17 compiler is needed, `g++` on Linux or
+Apple's command line tools on macOS (`xcode-select --install`). Windows has not been tested. In the cloned
+folder:
 
 ```bash
 pip install ".[plot]"
 ```
+
+The light is traced on all processors; the environment variable `OMP_NUM_THREADS` sets another number.
 
 ### Optional packages
 

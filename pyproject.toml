@@ -12,7 +12,7 @@ license-files = ["LICENSE", "python/shinku/sadcheck/patches/LICENSE.SAD"]
 authors = [{ name = "Takuya Ishibashi" }]
 keywords = ["accelerator", "vacuum", "synchrotron radiation", "SAD", "molecular flow", "beam lifetime"]
 requires-python = ">=3.10"
-dependencies = ["numpy", "scipy", "tomli; python_version < '3.11'"]
+dependencies = ["numpy>=1.24", "scipy>=1.12", "tomli; python_version < '3.11'"]
 
 [project.scripts]
 shinku = "shinku.run:main"
@@ -59,8 +59,7 @@ test-environment = { OMP_NUM_THREADS = "1" }
 test-command = "cd {project} && pytest -q -n auto tests/test_scene.py tests/test_wall3d.py tests/test_reflect.py"
 
 [tool.cibuildwheel.macos]
-before-all = "brew install libomp"
-environment = { MACOSX_DEPLOYMENT_TARGET = "15.0" }      # that of Homebrew's libomp on the runner
+environment = { MACOSX_DEPLOYMENT_TARGET = "11.0" }
 
 [[tool.cibuildwheel.overrides]]
 select = "cp313-*"

@@ -14,6 +14,7 @@ jobs:
       matrix:
         include:
           - { python: "3.10", package: ".[test]" }
+          - { python: "3.10", package: ".[test]", oldest: "numpy==1.24.* scipy==1.12.*" }     # as in pyproject.toml
           - { python: "3.13", package: "." }
           - { python: "3.13", package: ".[test,heat,step,parquet]" }
     steps:
@@ -21,7 +22,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      - run: pip install "${{ matrix.package }}" pytest pytest-xdist
+      - run: pip install "${{ matrix.package }}" pytest pytest-xdist ${{ matrix.oldest }}
       # SAD is not available here: the tests that need it are skipped
       - run: pytest -q -rs -n auto
         env:

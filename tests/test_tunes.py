@@ -42,12 +42,12 @@ def test_keep():
             + "QUAD Q1=(L=0.4 K1=0.25) Q2=(L=0.4 K1=-0.25);\n"
             + f"LINE T=(IPX MB {cell} ME {'Q1 L1 Q2 L1 ' * 9});\n")
     names = [f"Q{a}{i}" for i in (1, 2, 3) for a in "AB"]
-    ask = ('Print["RES o ",Twiss["NX","$$$"]/2/Pi," ",Twiss["NY","$$$"]/2/Pi," ",'
-           'Twiss["BX","ME"]," ",Twiss["AX","ME"]," ",Twiss["BY","ME"]," ",Twiss["AY","ME"]];')
+    what = ["NX", "NY", *(f"{p}{q}" for q in "XY" for p in "BA")]
+    ask = "".join(f'Print["RES {w} ",Twiss["{w}","{"$$$" if w[0] == "N" else "ME"}"]];' for w in what)
 
     def optics(setup):
         r = run_sad(f"{text}\nFFS USE=T;\nCELL; CALC;\n{setup}\n{ask}\nabort;\n")
-        return np.array([float(v) for v in r.values["o"]])
+        return np.array([r.float(w) / (2 * np.pi if w[0] == "N" else 1) for w in what])
 
     a = optics("")
     m = match_tunes(text, "T", names, *(a[:2] + [0.01, 0.005]), keep="ME")

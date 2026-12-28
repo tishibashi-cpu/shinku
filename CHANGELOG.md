@@ -3,6 +3,16 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
+## 0.1.2 (not released yet)
+
+- Several threads without OpenMP. The wheels for macOS brought an OpenMP library of their own, and with
+  Anaconda's Python the program stopped ("OMP: Error #15"). `OMP_NUM_THREADS` still sets the number of threads.
+- Ready-built for macOS 11 or later (before: 15). Building from source needs no OpenMP on any system.
+- Asks for scipy 1.12 or later, without which temperatures and pressures stopped with an error, and numpy 1.24 or
+  later; the tests also run with these oldest versions.
+- Cut and interpolated cross sections become the same polygon with every version of numpy; before, rounding
+  could move them by about 0.02 mm.
+
 ## 0.1.1 (2026-12-28)
 
 - On PyPI as `shinku-sim`, ready-built for Linux and for macOS with Apple silicon.

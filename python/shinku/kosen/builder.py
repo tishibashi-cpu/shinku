@@ -268,11 +268,16 @@ def _polygon_shape(name, p, r0, tol) -> Shape:
     return _shape(name, q, r0)
 
 
+def _farthest(e) -> int:
+    """The first of the largest values; rounding does not decide between equal ones, so that the
+    polygon is the same with every numpy and processor."""
+    return int(np.argmax(e >= e.max() - 1e-12))
+
+
 def _simplify(p, tol):
     """Douglas-Peucker on a closed polygon."""
-    i0 = int(np.argmax(np.hypot(*p.T)))
-    p = np.roll(p, -i0, axis=0)
-    i1 = int(np.argmax(np.hypot(*(p - p[0]).T)))
+    p = np.roll(p, -_farthest(np.hypot(*p.T)), axis=0)
+    i1 = _farthest(np.hypot(*(p - p[0]).T))
     ring = np.vstack([p, p[:1]])
     keep = {0, i1}
     stack = [(0, i1), (i1, len(p))]
@@ -285,7 +290,7 @@ def _simplify(p, tol):
         n2 = d @ d
         t = np.clip(q @ d / n2, 0, 1) if n2 > 0 else np.zeros(len(q))
         e = np.hypot(*(q - t[:, None] * d).T)
-        k = int(np.argmax(e))
+        k = _farthest(e)
         if e[k] > tol:
             k += i + 1
             keep.add(k)

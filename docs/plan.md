@@ -6,7 +6,7 @@
   equilibrium beam; Shinku runs it with small scripts and reads the results from files. SAD itself
   is not changed.
 - **C++17 core, Python around it.** Rays are traced in C++ (`cpp/kosen`, bounding-volume hierarchy,
-  OpenMP). Data are kept as structures of arrays, so that a GPU version stays possible.
+  threads). Data are kept as structures of arrays, so that a GPU version stays possible.
 - **Deterministic where possible.** The first hit of the light is integrated without random numbers;
   only light after a reflection is Monte Carlo.
 - **Physics from the literature.** Models are written from papers and manuals. No code from

@@ -1,6 +1,7 @@
 import copy
 import math
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -339,9 +340,12 @@ Scan[Print["RES ",#]&,MapThread[Max,{{mv/0.002,mh/0.004}}]];""")
 @sad
 def test_example(tmp_path):
     pytest.importorskip("matplotlib")
-    subprocess.run([sys.executable, str(EX / "make_wall.py")], check=True)
+    ex = tmp_path / "lifetime"
+    for name in ("lifetime", "test_ring"):
+        shutil.copytree(EX.parent / name, tmp_path / name)
+    subprocess.run([sys.executable, str(ex / "make_wall.py")], check=True)
     out = tmp_path / "out"
-    assert cli.main([str(EX / "ring.toml"), "-o", str(out)]) == 0
+    assert cli.main([str(ex / "ring.toml"), "-o", str(out)]) == 0
     text = (out / "report.txt").read_text()
     assert "RF cavities: assumed 3e-07 Pa" in text and "V1" in text
     for f in ("places.csv", "breakdown.csv", "aperture.csv", "scan.csv", "ring.png", "shares.png",
