@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths: [setup.py, pyproject.toml, MANIFEST.in, "cpp/**", .github/workflows/wheels.yml]
   workflow_dispatch:
+  workflow_call:            # release.yml, for the commit to release
+    inputs:
+      ref: { type: string, required: true }
 permissions:
   contents: read
 jobs:
@@ -17,6 +20,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref || github.sha }}
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
@@ -30,6 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref || github.sha }}
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"

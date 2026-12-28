@@ -29,7 +29,8 @@ Documentation as a web site: <https://tishibashi-cpu.github.io/shinku/>. Questio
 
 ## Installation
 
-Needs Python 3.10 or later and a C++17 compiler with OpenMP. Tested on Linux with GCC.
+Needs Linux or macOS, Python 3.10 or later and a C++17 compiler with OpenMP (on macOS
+`brew install libomp`).
 
 ```bash
 git clone https://github.com/tishibashi-cpu/shinku.git

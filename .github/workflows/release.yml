@@ -1,39 +1,100 @@
 name: release
-# Makes the tag and the GitHub Release of a new version, with its section of CHANGELOG.md as text.
-# Runs when the tests have passed for a push to main and the version in pyproject.toml has no tag yet.
-# Zenodo archives every Release under a DOI that cannot be taken back. To release: raise the version in
-# pyproject.toml and CITATION.cff, and date its section in CHANGELOG.md. A private copy releases nothing.
+# A new version, when the tests have passed for a push to main and the version in pyproject.toml has no tag
+# yet: packages to PyPI (shinku-sim), then the tag and the GitHub Release with its section of CHANGELOG.md.
+# Neither can be taken back: PyPI never takes the same version again, Zenodo archives every Release under a
+# DOI. To release: raise the version in pyproject.toml, python/shinku/__init__.py and CITATION.cff, and date
+# its section in CHANGELOG.md. Run by hand, it uploads the packages to TestPyPI only.
+# No password is stored: PyPI and TestPyPI trust this file (Trusted Publishing). A private copy does nothing.
 on:
   workflow_run:
     workflows: [tests]
     types: [completed]
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: release
+  group: release-${{ github.event_name }}
 jobs:
-  release:
+  decide:
     if: >-
-      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      !github.event.repository.private
+      !github.event.repository.private && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     env:
-      GH_TOKEN: ${{ github.token }}
-      SHA: ${{ github.event.workflow_run.head_sha }}      # the commit that passed the tests
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}      # the commit that passed the tests
+    outputs:
+      go: ${{ steps.version.outputs.go }}
+      version: ${{ steps.version.outputs.version }}
+      sha: ${{ env.SHA }}
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ${{ env.SHA }}
-      - run: |
+      - id: version
+        run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)
           test -n "$version"
-          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "go=test" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
             echo "::notice::v$version has a tag already, nothing to release"
-            exit 0
+          else
+            python3 .github/release_notes.py > notes.md      # stops here if a file was forgotten
+            echo "go=release" >> "$GITHUB_OUTPUT"
           fi
-          python3 .github/release_notes.py > notes.md
-          gh release create "v$version" --target "$SHA" --title "Shinku $version" --notes-file notes.md
+      - if: steps.version.outputs.go == 'release'
+        uses: actions/upload-artifact@v6
+        with:
+          name: notes
+          path: notes.md
+  build:
+    needs: decide
+    if: needs.decide.outputs.go != ''
+    uses: ./.github/workflows/wheels.yml
+    with:
+      ref: ${{ needs.decide.outputs.sha }}
+  testpypi:
+    needs: [decide, build]
+    if: needs.decide.outputs.go == 'test'
+    runs-on: ubuntu-latest
+    environment: testpypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with: { pattern: dist-*, path: dist, merge-multiple: true }
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+  pypi:
+    needs: [decide, build]
+    if: needs.decide.outputs.go == 'release'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with: { pattern: dist-*, path: dist, merge-multiple: true }
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true         # a second try after a failure further down
+  release:
+    needs: [decide, pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: notes
+      - run: >-
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$SHA"
+          --title "Shinku $VERSION" --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.decide.outputs.version }}
+          SHA: ${{ needs.decide.outputs.sha }}

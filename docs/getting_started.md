@@ -2,9 +2,9 @@
 
 ## Install
 
-Needed: Linux, Python 3.10 or later, a C++17 compiler with OpenMP (e.g. `g++`), `git` and `pip`.
-Other systems have not been tested; the build passes `-fopenmp` to the compiler, which Apple's
-clang does not accept.
+Needed: Linux or macOS, Python 3.10 or later, a C++17 compiler with OpenMP, `git` and `pip`. On Linux
+`g++` is enough; on macOS Apple's clang needs OpenMP from Homebrew (`brew install libomp`). The tests
+that need no SAD pass on both (macOS with Apple silicon). Windows has not been tested.
 
 ```bash
 git clone https://github.com/tishibashi-cpu/shinku.git

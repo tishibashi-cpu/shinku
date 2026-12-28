@@ -2,7 +2,8 @@
 
     python .github/release_notes.py            the version in pyproject.toml, to standard output
 
-Stops when the version has no dated section, or when CITATION.cff has another version or date.
+Stops when the version has no dated section, or when shinku/__init__.py or CITATION.cff has
+another version or date.
 """
 import re
 import sys
@@ -23,6 +24,8 @@ def notes():
     m = re.search(head + r"(.*?)(?=^## |\Z)", text, re.M | re.S)
     if not m or not m[2].strip():
         sys.exit(f'CHANGELOG.md has no section "## {version} (YYYY-MM-DD)" with text')
+    if find(r'^__version__ = "(.+?)"', "python/shinku/__init__.py") != version:
+        sys.exit(f"python/shinku/__init__.py has another version than pyproject.toml ({version})")
     cited = find(r"^version: (\S+)", "CITATION.cff"), find(r"^date-released: (\S+)", "CITATION.cff")
     if cited != (version, m[1]):
         sys.exit(f"CITATION.cff has {cited}, CHANGELOG.md {(version, m[1])}")
