@@ -1,3 +1,9 @@
+---
+myst:
+  html_meta:
+    description: "Explore applications of Shinku vacuum system simulations to the SuperKEKB electron-positron particle accelerator."
+---
+
 # SuperKEKB
 
 An example at full size: the two 3 km rings of SuperKEKB, 4 GeV positrons (LER) and 7 GeV electrons (HER).
