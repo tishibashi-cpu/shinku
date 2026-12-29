@@ -105,3 +105,12 @@ html_theme_options = {
     "source_directory": "docs/",
 }
 html_extra_path = ["google8846fd1b128ec3b7.html"]
+
+# Sitemap for Google and Bing
+extensions += ["sphinx_sitemap"]
+sitemap_url_scheme = "{link}"
+sitemap_excludes = [
+    "search.html",
+    "genindex.html",
+    "py-modindex.html",
+]
