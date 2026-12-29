@@ -1,3 +1,9 @@
+---
+myst:
+  html_meta:
+    description: "Explore Shinku simulation benchmarks and comparisons with analytical theory, SAD, and synrad3d for particle accelerator vacuum systems."
+---
+
 # Benchmarks
 
 `benchmarks/run.py` compares Kosen (Shinku's synchrotron light) with theory, with
