@@ -1,3 +1,9 @@
+---
+myst:
+  html_meta:
+    description: "Install Shinku, an open-source particle accelerator vacuum simulation toolkit, and run your first simulation using the shinku-sim Python package."
+---
+
 # Getting started
 
 ## Install
