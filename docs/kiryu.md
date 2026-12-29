@@ -1,3 +1,9 @@
+---
+myst:
+  html_meta:
+    description: "Simulate photon-stimulated desorption, gas loads, molecular flow, and vacuum pressure in particle accelerators using Shinku's Kiryu module."
+---
+
 # Kiryu: gas from the wall and pressure
 
 `shinku.kiryu` computes the steady pressure of rarefied gas in the same 3D wall that
