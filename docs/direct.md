@@ -1,3 +1,9 @@
+---
+myst:
+  html_meta:
+    description: "Simulate direct synchrotron radiation striking particle accelerator vacuum chamber walls using Shinku's Kosen module."
+---
+
 # Direct light on the wall
 
 `shinku.kosen.direct` puts the direct synchrotron light of the sources
