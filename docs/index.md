@@ -1,11 +1,10 @@
-# Shinku
-
 ---
 myst:
   html_meta:
     description: "Shinku is an open-source particle accelerator vacuum simulation toolkit for synchrotron radiation, heat load, molecular flow, vacuum pressure, and beam lifetime."
 ---
 
+# Shinku
 Shinku (Japanese for "vacuum") simulates the vacuum system of particle accelerators: the synchrotron
 radiation and the heat it leaves, the gas and the pressure, and the beam lifetime that follows. It
 works directly from [SAD](https://github.com/KatsOide/SAD) lattices. The pressure of a vacuum
