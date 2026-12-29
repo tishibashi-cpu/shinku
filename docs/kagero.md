@@ -1,3 +1,9 @@
+---
+myst:
+  html_meta:
+    description: "Calculate particle accelerator beam lifetime due to residual gas scattering and the Touschek effect using Shinku's Kagero module."
+---
+
 # Kagero: beam lifetime from the residual gas and the Touschek effect
 
 `shinku.kagero` calculates how fast a stored electron or positron beam is lost by scattering on
