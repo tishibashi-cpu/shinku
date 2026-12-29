@@ -1,3 +1,9 @@
+---
+myst:
+  html_meta:
+    description: "Model synchrotron radiation reflections from accelerator vacuum chamber surfaces using Monte Carlo ray tracing in Shinku."
+---
+
 # Reflected light
 
 `shinku.kosen.reflect` follows the synchrotron light that the wall reflects.
