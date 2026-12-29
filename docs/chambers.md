@@ -1,3 +1,9 @@
+---
+myst:
+  html_meta:
+    description: "Calculate molecular flow, vacuum pressure, conductance, and pumping speed in vacuum chambers using Shinku, independently of accelerator lattices."
+---
+
 # Pressure, conductance and pumping speed of any chamber
 
 Kiryu also works without an accelerator: describe a chamber from simple parts or an STL
