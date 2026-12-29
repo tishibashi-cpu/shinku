@@ -1,3 +1,9 @@
+---
+myst:
+  html_meta:
+    description: "Calculate synchrotron radiation heat loads and temperature distributions in particle accelerator vacuum chambers using Shinku."
+---
+
 # Heat load and temperature
 
 `shinku.kosen.heat` computes the steady temperature of chamber parts heated by
