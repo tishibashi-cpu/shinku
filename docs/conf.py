@@ -104,3 +104,4 @@ html_theme_options = {
     "source_branch": "main",
     "source_directory": "docs/",
 }
+html_extra_path = ["google1234567890abcdef.html"]
