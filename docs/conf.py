@@ -97,7 +97,7 @@ def setup(app):
 
 
 html_theme = "furo"
-html_title = f"Shinku {release}"
+html_title = "Shinku – Accelerator Vacuum Simulation"
 html_baseurl = "https://tishibashi-cpu.github.io/shinku/"
 html_theme_options = {
     "source_repository": "https://github.com/tishibashi-cpu/shinku/",
