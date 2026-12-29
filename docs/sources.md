@@ -1,3 +1,9 @@
+---
+myst:
+  html_meta:
+    description: "Generate synchrotron radiation sources directly from SAD accelerator lattices, including closed-orbit and radiation information, using Shinku."
+---
+
 # SR sources from SAD
 
 `shinku.kosen.sources` describes the synchrotron radiation emitted along
