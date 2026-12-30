@@ -55,8 +55,8 @@ are in the repository:
 git clone https://github.com/tishibashi-cpu/shinku.git && cd shinku
 ```
 
-SAD is needed for everything that starts from a lattice. What works without it, building from
-the source and a first calculation: [Getting started](docs/getting_started.md). The
+SAD is needed for everything that starts from a lattice: [Building SAD](docs/sad_build.md) has the
+commands for macOS and Linux. What works without it, building from the source and a first calculation: [Getting started](docs/getting_started.md). The
 [tutorials](docs/tutorials/index.md) take one small ring from the lattice to the beam lifetime, and
 [physics and methods](docs/theory/index.md) explains what is computed.
 

@@ -24,8 +24,8 @@ git clone https://github.com/tishibashi-cpu/shinku.git && cd shinku
 ### From the source
 
 For the newest state of the repository, or another system: a C++17 compiler is needed, `g++` on Linux or
-Apple's command line tools on macOS (`xcode-select --install`). Windows has not been tested. In the cloned
-folder:
+Apple's command line tools on macOS (`xcode-select --install`). Windows has not been tested
+(a way to try: [WSL](sad_build.md#windows)). In the cloned folder:
 
 ```bash
 pip install ".[plot]"
@@ -88,7 +88,8 @@ It is SAD of February 2026 with a few corrections, among them those for the two 
 have not confirmed the one for `tbende_exit_ramp`; see [sadcheck.md](sadcheck.md)).
 The author of Shinku may not be able to answer questions about SAD itself.
 
-Build SAD as its `README.md` and `INSTALL` describe, then say where it is:
+[Building SAD](sad_build.md) has the commands for macOS and Linux, from the tools to a first calculation. With SAD
+built, say where it is:
 
 ```bash
 export SHINKU_SAD=/path/to/SAD/bin/gs

@@ -28,6 +28,7 @@ chamber can also be computed on its own, without an accelerator and without SAD.
 :caption: Start
 
 getting_started
+sad_build
 tutorials/index
 theory/index
 results/index

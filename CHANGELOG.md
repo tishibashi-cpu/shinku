@@ -3,6 +3,10 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
+## 0.1.6 (not released yet)
+
+- Documentation: building SAD on macOS and Linux.
+
 ## 0.1.5 (2026-12-30)
 
 - Reflectivity without a download: the scattering factors come from the package `periodictable`, now installed with Shinku.
