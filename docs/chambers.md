@@ -103,15 +103,15 @@ Figures (`shinku.kiryu.plots`): `plot_pressure`, `plot_wall` (3D), `plot_balance
 | `duct(shape)` | conductance times length of a long duct of any section |
 | `conductance(chamber, inlet, outlet)` | any chamber between two of its surfaces, by following molecules |
 | `speed_at(chamber, opening, pumps, speeds)` | speed of the pumps as seen from an opening |
-| `series`, `effective_speed` | 1/S = 1/S0 + 1/C1 + ..., an estimate |
+| `series`, `effective_speed` | $1/S = 1/S_0 + 1/C_1 + \dots$, an estimate |
 
 How an effective speed is computed: molecules enter the opening with the cosine distribution
 and are followed from wall to wall until a pump takes them or they return through the opening.
-With the part W that is pumped, S = A (v / 4) W, where A is the area of the opening and v the
-mean speed of the gas. S therefore refers to the pressure of the gas that arrives at the
+With the part $W$ that is pumped, $S = A\, \frac{v}{4}\, W$, where $A$ is the area of the opening and $v$ the mean speed of the gas. $S$ therefore
+refers to the pressure of the gas that arrives at the
 opening. Ports with slotted screens and getter strips: "Ports" in [kiryu.md](kiryu.md).
 
-A pump given by `speed` on a surface takes the part S / (A v / 4) of what arrives; it cannot
+A pump given by `speed` on a surface takes the part $S / (A v / 4)$ of what arrives; it cannot
 exceed 1. Catalogue speeds are measured in a test dome and include its geometry, so close to a
 strong pump results carry the uncertainty of what the catalogue speed means.
 

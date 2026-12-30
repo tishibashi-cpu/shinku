@@ -118,16 +118,16 @@ explanation out.
 
 * **Optics.** SAD gives the closed orbit and the normal modes (6 x 6, with coupling and
   dispersion) at many places, also inside elements.
-* **Aperture.** A particle with the amplitudes A1, A2 of the two transverse modes is lost if any
+* **Aperture.** A particle with the amplitudes $A_1$, $A_2$ of the two transverse modes is lost if any
   combination of the two phases takes it out of the chamber at any place. The free distance is
-  measured from the closed orbit in all directions, side chambers included. The result is a curve in the plane
-  of A1 and A2; A^2 is twice the action.
+  measured from the closed orbit in all directions, side chambers included. The result is a curve in the plane of $A_1$ and $A_2$; $A^2$ is
+  twice the action.
 * **Nuclei.** Rutherford scattering with Moliere's screening. The smallest angle that is lost is
   found for each direction. With a vertical limit only, this is the usual
-  sigma = 2 pi r_e^2 Z^2 beta_y / (gamma^2 2 J_y).
-* **Electrons.** The same with Z for Z^2, atomic electrons taken as free. This is Moller scattering
+  $\sigma = 2\pi r_e^2 Z^2 \beta_y / (\gamma^2 \cdot 2 J_y)$.
+* **Electrons.** The same with $Z$ for $Z^2$, atomic electrons taken as free. This is Moller scattering
   (Bhabha scattering for a positron beam; both are the same at these small angles). The energy that
-  goes to the electron, gamma theta^2 / 2 of the beam energy, is far below the momentum
+  goes to the electron, $\gamma\theta^2 / 2$ of the beam energy, is far below the momentum
   acceptance, so that the angle decides.
 * **Bremsstrahlung.** Complete screening with the electrons (Tsai, in the form of the Particle
   Data Group), above the momentum acceptance: the smallest of the RF bucket, of the chamber
@@ -192,7 +192,7 @@ DTHETA RANDOM 2e-4 Q*;
 * Name the elements and do not count them: the tracking adds `APERT` elements (`SHNKA0`, ...),
   which change the numbers of the positions.
 * SAD's search for the closed orbit with radiation can give up when a lattice with small vertical
-  beta at the start has vertical errors, although the orbit exists: its test weights p_y very
+  beta at the start has vertical errors, although the orbit exists: its test weights $p_y$ very
   strongly. Shinku therefore sets wider `CODCONV` weights in front of `setup`; the orbit is the
   same. If you work in SAD directly, `CODCONV={1,1,10,1000,1,1};` before `CELL` does it. When no
   orbit is found the program stops.
@@ -243,7 +243,7 @@ f, other = gas_factor((fit.rest["narrow"], fit.rest["wide"]), (calc_narrow, calc
 calculated losses at these points shows how much the calculation lacks and in which part;
 `f.correlation` near 1 warns that gas and Touschek losses rise together and cannot be told
 apart: then measurements with other bunch numbers or emittances are needed. The same function with the mean pressure
-and I / (Nb sigma_z) gives the constants of the usual regression.
+and $I / (N_b \sigma_z)$ gives the constants of the usual regression.
 `examples/lifetime/compare.py` does all of this with a made-up record.
 
 To see what a change of the machine did, compare the two periods first without any calculation:
@@ -261,7 +261,7 @@ differs, check the tune first: the momentum acceptance from tracking can change 
 the lattice to the measured tune ([errors.md](errors.md), "Setting the tunes") and vary it. A tune
 measured for the whole bunch need not be the tune of single particles in the model.
 
-`rest` is often taken as the gas loss, but it holds every loss that does not follow 1/sqrt(ey).
+`rest` is often taken as the gas loss, but it holds every loss that does not follow $1/\sqrt{\epsilon_y}$.
 Measuring with two openings of the collimator that limits the vertical aperture tests this: the
 opening changes the gas loss in a known ratio, so the difference gives the factor `f` on the
 calculated gas loss, and `other` is a loss that the opening does not change. A factor on the

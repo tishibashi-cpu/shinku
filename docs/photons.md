@@ -48,8 +48,8 @@ the number of photons sent into the tube; nearly all of them end up absorbed in 
 
 ## From the flux to the gas
 
-The gas released per metre is q = eta(D) n, with n the photon flux per metre
-(`per_length`), D the photons per metre so far (`dose`) and eta the yield measured at
+The gas released per metre is $q = \eta(D)\, n$, with $n$ the photon flux per metre
+(`per_length`), $D$ the photons per metre so far (`dose`) and $\eta$ the yield measured at
 that dose; or the same per area with the triangles. The rates are proportional to
 the beam current (`at_current`). `Faces` lists object, triangle, tag and area of the
 lit triangles only; the others receive no light. Yields, gas species and the pressure
@@ -59,9 +59,9 @@ passed on.
 ## Method
 
 * **Direct light and first absorption** have no random numbers. A ray stands for the
-  two spectra (sigma and pi polarization) at its angle to the orbit plane; the part
+  two spectra ($\sigma$ and $\pi$ polarization) at its angle to the orbit plane; the part
   above the threshold is an integral of a Bessel function, tabulated once. For the
-  absorbed part, 1 - R is averaged over the photons above the threshold.
+  absorbed part, $1 - R$ is averaged over the photons above the threshold.
 * **Reflected light**: every macro-photon keeps its energy, so the threshold selects
   among them. `absorbed_error` and `arriving_error` are the statistical errors, zero
   where only direct light lands.

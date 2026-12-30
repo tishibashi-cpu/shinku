@@ -27,7 +27,7 @@ power, photons = result.per_triangle(n_triangles)             # absorbed [W], [1
 
 `Reflectivity.from_layers` computes the Fresnel reflectivity of a substrate
 with optional thin layers (Parratt's recursion) from the atomic scattering
-factors f1, f2 of Henke, Gullikson and Davis, on a fine grid in energy and
+factors $f_1$, $f_2$ of Henke, Gullikson and Davis, on a fine grid in energy and
 grazing angle, averaged over the two polarizations. The scattering factors
 are downloaded from the web site of CXRO (LBNL) at first use and kept in a
 cache (`$SHINKU_CACHE`); they are not part of this repository. A directory
@@ -41,8 +41,8 @@ hold the reflectivity for p polarization (the bare Cu table agrees with the p
 polarization computed here within 0.002 at 30-300 eV and 1-10 degrees, where the
 table has nodes).
 
-Tables are interpolated in log R over the angle (a monotone cubic) and linearly over
-the energy: they are coarse where R falls steeply.
+Tables are interpolated in $\log R$ over the angle (a monotone cubic) and linearly over
+the energy: they are coarse where $R$ falls steeply.
 
 Below the lowest energy (30 eV by default) the reflectivity of that energy
 is used, and above the highest one that at the same product of energy and
@@ -52,12 +52,11 @@ angle.
 
 `shinku.kosen.roughness` implements the scalar Kirchhoff theory of G. Dugan
 and D. Sagan, Phys. Rev. Accel. Beams 20, 020708 (2017), from the formulas
-of the paper: a reflected photon is specular with the probability exp(-g),
-g = (4 pi sigma sin(theta) / lambda)^2, and otherwise diffuse. For g >> 1
+of the paper: a reflected photon is specular with the probability $e^{-g}$, $g = (4\pi\sigma \sin\theta / \lambda)^2$, and otherwise diffuse. For $g \gg 1$
 the diffuse distribution is that of mirror facets with Gaussian slopes of
-rms sqrt(2) sigma / T per axis, seen by the photon with a weight
+rms $\sqrt2\, \sigma / T$ per axis, seen by the photon with a weight
 proportional to their projected area. It is sampled directly, without
-tables or fits. For g < 100 the full series (their eq. A97) is sampled with
+tables or fits. For $g < 100$ the full series (their eq. A97) is sampled with
 a short Metropolis chain. The tests compare the density with the published
 formula, and moments of the sampled directions with numerical integrals.
 
@@ -75,9 +74,9 @@ direction. At grazing angles below the slopes this gives more light far down a p
 `Surface(copper, sigma=..., corr=..., model="facet")` removes these limits
 in geometrical optics (`shinku.kosen.facets`); the default stays
 `model="kirchhoff"`, the model above, which is the one to use in comparisons
-with synrad3d. The input is the same, sigma and T. A photon is specular with
-the probability exp(-g) as before. Otherwise it is followed on a surface of
-mirror facets with Gaussian slopes of rms a = sqrt(2) sigma / T per axis:
+with synrad3d. The input is the same, $\sigma$ and $T$. A photon is specular with
+the probability $e^{-g}$ as before. Otherwise it is followed on a surface of
+mirror facets with Gaussian slopes of rms $a = \sqrt2\, \sigma / T$ per axis:
 
 * the facet is chosen with its area projected on the ray, and the
   reflectivity is that at the local grazing angle on the facet;
@@ -85,7 +84,7 @@ mirror facets with Gaussian slopes of rms a = sqrt(2) sigma / T per axis:
   Smith's shadowing function (IEEE Trans. Antennas Propag. 15, 668 (1967)),
   in the random walk of Heitz et al. (ACM Trans. Graph. 35, 58 (2016)).
 
-sigma and T act on the diffuse light only through their ratio; sigma alone
+$\sigma$ and $T$ act on the diffuse light only through their ratio; $\sigma$ alone
 sets the specular part. The mean reflectivity of the rough surface is
 tabulated once per `Surface` (a few seconds) and used for the absorbed power
 of the first hit, which stays without noise except that of the table
@@ -93,11 +92,11 @@ of the first hit, which stays without noise except that of the table
 angle)` gives it.
 
 When the slopes exceed the grazing angle the mean reflectivity is much
-lower than that of the smooth surface: for copper with a = 0.1, at 10 mrad,
+lower than that of the smooth surface: for copper with $a = 0.1$, at 10 mrad,
 0.50 instead of 0.95 at 100 eV and 0.04 instead of 0.75 at 1 keV.
 
-Check: rays traced on seven explicit Gaussian surfaces (triangles, 8 to 32
-points per T), a = 0.1, grazing angles 10 to 200 mrad. At 100 eV the mean
+Check: rays traced on seven explicit Gaussian surfaces (triangles, 8 to 32 points per $T$), $a = 0.1$, grazing
+angles 10 to 200 mrad. At 100 eV the mean
 reflectivity agrees within 2 %. At 1 keV that of the model is higher by 6 %
 at 10 mrad, 10 % at 20 mrad and 5 % at 50 mrad (statistical error of the
 traced values 2 to 3 %). Correlations between neighbouring heights and
@@ -105,12 +104,12 @@ slopes, which Smith's surface leaves out, are a likely reason.
 
 Limits:
 
-* Geometrical optics needs g >> 1 and shadows sharper than the facets,
-  k T theta^2 >> 1 (k = 2 pi / lambda). Below this, at low energies and small
+* Geometrical optics needs $g \gg 1$ and shadows sharper than the facets, $k T \theta^2 \gg 1$ ($k = 2\pi / \lambda$).
+  Below this, at low energies and small
   angles, diffraction should make the surface act smoother than its facets,
   so that the model probably gives too little reflected light. The spread
   between the two models then shows the uncertainty.
-* One pair of sigma and T describes roughness on one scale. Values measured
+* One pair of $\sigma$ and $T$ describes roughness on one scale. Values measured
   over a different length, or on a surface with roughness at all scales,
   give a different slope and so a different reflectivity.
 
@@ -118,28 +117,28 @@ Comparison with a measurement: G. F. Dugan, K. G. Sonnad, R. Cimino,
 T. Ishibashi and F. Schaefers, Phys. Rev. ST Accel. Beams 18, 040704 (2015),
 an extruded aluminium chamber (sample 1), 0.2 to 1.4 keV, incident angles
 1.1, 2.5 and 4.3 degrees; values read by eye from their Fig. 18, a 5 nm CO
-film of assumed density 1.1 g/cm^3 on Al.
+film of assumed density 1.1 g/cm³ on Al.
 
-* The Kirchhoff model with the paper's sigma = 95 nm, T / sigma = 85.7
-  (a = 0.017), fitted to the angular distributions, is above the measured
+* The Kirchhoff model with the paper's $\sigma$ = 95 nm, $T / \sigma = 85.7$ ($a = 0.017$), fitted
+  to the angular distributions, is above the measured
   reflected light in the detector by 7 to 160 times at 1.1 degrees, and
   hardly falls with the energy there while the measured one falls by 30.
 * The facet model with the same roughness is above it by 7 to 75 times at
-  1.1 degrees. With a = 0.1 instead, one free number, it is within a factor
+  1.1 degrees. With $a = 0.1$ instead, one free number, it is within a factor
   of 5 at all energies and angles (within 3.2 for 19 of 21 points). At 1.1
   degrees it still falls with the energy too little, by 3.6 instead of 30.
-* With a = 0.1 the angular distribution at 150 eV is much wider than
-  measured; that distribution needs a of about 0.017.
+* With $a = 0.1$ the angular distribution at 150 eV is much wider than
+  measured; that distribution needs $a$ of about 0.017.
 
 So the reflectivity at the local angle can explain part of the missing light,
-but no single pair of sigma and T describes this surface. The paper points
+but no single pair of $\sigma$ and $T$ describes this surface. The paper points
 to grooves from the extrusion, on a longer scale than the roughness measured
 by AFM. The slopes at all scales, and their direction, matter for a wall.
 
 ## Method
 
-* First hit: every direct ray carries the exact spectrum at its angle X
-  (two Bessel-function terms, the sigma and pi polarizations). The absorbed
+* First hit: every direct ray carries the exact spectrum at its angle $X$ (two Bessel-function terms, the $\sigma$ and $\pi$ polarizations).
+  The absorbed
   power and photon number are computed with the reflectivity averaged over
   this spectrum, so they have no statistical noise. The energy scale of the
   spectrum is taken from the ray's own ratio of power to photon number, so

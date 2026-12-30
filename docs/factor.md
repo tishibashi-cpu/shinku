@@ -29,8 +29,8 @@ together, see [kagero.md](kagero.md)), and the report prints the `range` to go w
 One dimension (`shinku.kiryu.line`): a closed ring, or a line with closed ends, with the conductance of
 the pipe, pumps at places or along it, and gas from the walls.
 
-* **Gas.** It follows the light: n (n / mean)^-alpha per metre with the photons n per metre from
-  Kosen. alpha is the slope of the yield against dose, the same for all gases here; places with
+* **Gas.** It follows the light: $n\, (n / \bar n)^{-\alpha}$ per metre, with the photons $n$ per metre from Kosen and their mean $\bar n$. $\alpha$ is the slope
+  of the yield against dose, the same for all gases here; places with
   more light are cleaner. Where hardly any light falls, `floor` keeps a small part of the mean.
 * **Level.** It is free, and drops out of the factors. Absolute yields are not needed.
 * **Mixture.** The partial pressures found with a residual gas analyser fix how much there is of

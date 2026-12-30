@@ -33,7 +33,7 @@ For chambers without a lattice, conductances and the command `shinku-kiryu` see
 [chambers.md](chambers.md). `shinku.kiryu.plots` draws both: `plot_pressure({"CO": (z, at_beam)})`,
 `plot_wall_map(p, s.pressure)`.
 
-SI units: speeds in m^3/s (1000 l/s = 1), pressures in Pa. Other units: `shinku.kiryu.units.convert`
+SI units: speeds in m³/s (1000 l/s = 1), pressures in Pa. Other units: `shinku.kiryu.units.convert`
 (`convert(5e-9, "mbar")` gives Pa) or `shinku-kiryu convert 5e-9 mbar`.
 
 Many sources, few places: `r = k.response(view(p, points, 1024), "CO")` has one row for each point
@@ -55,7 +55,7 @@ c = pressure_on(p, {"CO": s_co}, curve(points, step=0.01))  # any other curve
 ```
 
 The table holds what a lifetime from scattering on the gas needs. The loss rate of a
-particle is c sum_g <n_g(s) sigma_g(s)>, the average taken over the ring; for a cross section
+particle is $c \sum_g \langle n_g(s)\, \sigma_g(s) \rangle$, the average taken over the ring; for a cross section
 that grows with the beta function use `weight`. For a ring, `average(period=C)` closes the
 gap between the last place and the first. Cross sections and lifetimes are not computed here.
 
@@ -66,21 +66,21 @@ pressures into a `Profile(s, {gas: p})` for the same tables and averages.
 ## Method
 
 Molecules are not followed from birth to pump. The wall is cut into patches, and rays
-with the cosine distribution give the matrix G_ij = (area of i) x (probability that a
-molecule leaving i lands next on j). The rate x_j of arrivals per area then solves
+with the cosine distribution give the matrix $G_{ij}$ = (area of $i$) × (probability that a molecule leaving $i$ lands next on $j$). The rate $x_j$ of
+arrivals per area then solves
 
-    A_j x_j = sum_i G_ij (q_i / A_i + (1 - c_i) x_i)
+$$A_j x_j = \sum_i G_{ij} \left( \frac{q_i}{A_i} + (1 - c_i)\, x_i \right)$$
 
-with the gas q_i from each patch and the part c_i of the arriving molecules that is
+with the gas $q_i$ from each patch and the part $c_i$ of the arriving molecules that is
 pumped. This is the angular coefficient (view factor) method.
 
 - The matrix depends on the geometry only. Another gas, pump, yield or beam dose costs one
   linear solution, and gases that are hardly pumped cost no more than others.
 - Conductances of pipes, tapers and side chambers need no input: they are in the matrix.
-- G is made exactly symmetric and its rows define the areas. So a chamber without
+- $G$ is made exactly symmetric and its rows define the areas. So a chamber without
   pumps has one pressure everywhere, and what is released is pumped, to rounding error.
 - Inside the chamber, `view` looks from a point in all directions. The density is the mean
-  of 4 J / v over the directions, J being what leaves the wall seen there per area. That
+  of $4 J / v$ over the directions, $J$ being what leaves the wall seen there per area. That
   is the pressure at the beam; the pressure of the nearby wall is not used for it.
 
 Pressures are those of a gas at the wall temperature with the density found.
@@ -106,7 +106,7 @@ Random errors are smaller: 4096 rays per patch give about 0.1% there.
 ## Ports
 
 The effective speed of a pump behind a screen with slots comes from the geometry of the
-port (`shinku.kiryu.port`), a small scene of its own: u along the chamber, v across, w from
+port (`shinku.kiryu.port`), a small scene of its own: $u$ along the chamber, $v$ across, $w$ from
 the inner face of the screen towards the pump.
 
 ```python
@@ -135,7 +135,7 @@ k.add_pump("port", p.select(s=(2.0, 2.09), angle=(50, 130)), speed=r.speed)
 
 The speed refers to the gas arriving at the screen, as in `add_pump`. In the chamber the
 port is a surface that pumps evenly: choose the part of the wall that the openings cover.
-The speed "at the beam" quoted for a port, Q / p on the axis of a short closed piece of
+The speed "at the beam" quoted for a port, $Q / p$ on the axis of a short closed piece of
 chamber, follows from `solve` with that piece.
 
 ## Gas
@@ -165,11 +165,11 @@ f.photon, f.thermal, f.share(1.0, 1000)
 ```
 
 - `Outgassing` is first-order desorption from a wall whose coverage does not change:
-  exp(-E / R (1/T - 1/T0)). The gas load at the reference temperature and E must be known.
+  $\exp[-\frac{E}{R} (\frac1T - \frac1{T_0})]$. The gas load at the reference temperature and $E$ must be known.
   Temperatures come from `shinku.kosen.heat`, from thermocouples or from an estimate.
-- `bunch_heating` is k I^2 / (N_b f_rev). `wall_loss_factor` gives k of the wall currents in a
+- `bunch_heating` is $k I^2 / (N_b f_\mathrm{rev})$. `wall_loss_factor` gives $k$ of the wall currents in a
   smooth round pipe; bellows, gaps and collimators need a loss factor of their own.
-- `fit_current` splits measured pressures into a base, a part ~ I and one ~ (I^2 / N_b)^2,
+- `fit_current` splits measured pressures into a base, a part $\propto I$ and one $\propto (I^2 / N_b)^2$,
   after Suetsugu et al., Phys. Rev. Accel. Beams 26, 013201 (2023). The shape alone does not
   tell the process: electrons that hit the wall, or gauges at their lower limit, also give
   a rise faster than the current.

@@ -19,7 +19,7 @@ writes `report.txt`, `gauges.csv` (one row for each gauge) and figures.
 | `beam_losses` | fall of the pressure when the beam is lost, per ampere |
 | `split_current` | base, part in proportion to the current, part from heating |
 | `unusual` | gauges that rose against the others for some days |
-| `fit_scrubbing` | rise ∝ dose^(-alpha), and how far an opening set the wall back |
+| `fit_scrubbing` | rise $\propto \mathrm{dose}^{-\alpha}$, and how far an opening set the wall back |
 | `scrubbing` | dP/dI over several periods, and what keeps it from falling (below) |
 | `compare` | measured against calculated, one common factor, by section |
 | `beam_factor` | mean on the beam / mean of the gauges, from a calculation |
@@ -91,9 +91,9 @@ shinku-kiryu scrubbing 2030a=a.parquet 2030b=b.parquet 2031=c.parquet ... \
 ```
 
 One table for each period of operation, in the order of time. For every gauge and period this takes
-the mean over time of factor (P - base) / I while the current is above 40 % of the highest one so
-far, and prints the mean of all gauges against the total beam dose, its exponent alpha
-(dP/dI ∝ dose^(-alpha)) in the first periods (`--reference`) and in the later ones, and
+the mean over time of factor $(P - \mathrm{base}) / I$ while the current is above 40 % of the highest one so
+far, and prints the mean of all gauges against the total beam dose, its exponent $\alpha$ ($dP/dI \propto \mathrm{dose}^{-\alpha}$) in
+the first periods (`--reference`) and in the later ones, and
 
 - **which gauges hold the mean up**: those that lie so far above their own earlier power law that
   the excess is more than 3 % (`--share`) of the sum of all gauges, and the mean without them;
@@ -127,9 +127,9 @@ mean dose; with a first period from 500 to 1200 A h this makes alpha 0.03 too la
   curve against current just as heating does; `split_current` is for gauges clear of the limit.
 - **The fall at a beam loss** is free of the base pressure and of an offset, but holds only the gas
   that stops at once. The default takes 15 minutes.
-- **`split_current`** fits P = P0 + a I + b (I²/bunches)² with a free `a` for every few days, because
+- **`split_current`** fits $P = P_0 + a I + b\, (I^2/N_b)^2$ ($N_b$ bunches) with a free $a$ for every few days, because
   the wall cleans up. Without the number of bunches it takes it as constant; a filling pattern that
-  changed with the current ends up in `b`. A part that follows (I²/bunches)² need not be heat:
+  changed with the current ends up in $b$. A part that follows $(I^2/N_b)^2$ need not be heat:
   electron clouds also grow faster than the current.
 - **One hot place** can move the mean of a section. `unusual` compares each gauge with its own usual
   level and with the middle of all gauges. It lists rises, from the largest: a leak, a hot flange, a

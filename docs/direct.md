@@ -44,28 +44,28 @@ s, joined by straight quadrilaterals).
 
 ## Method
 
-Each source slice emits in the plane of its orbit (direction t, curvature
-vector g) with the opening-angle distribution out of that plane
+Each source slice emits in the plane of its orbit (direction $\mathbf{t}$, curvature vector $\mathbf{g}$)
+with the opening-angle distribution out of that plane
 (`shinku.kosen.spectrum`; power and photon number integrated over photon
 energy, in closed form). The integrals are done with fixed nodes:
 
-* Along the slice: emission points at the midpoints of n_sub equal parts,
-  each with its own position and direction (t + sigma g). n_sub follows from
-  a first trace along t, so that neighbouring points hit the wall closer
+* Along the slice: emission points at the midpoints of $n_\mathrm{sub}$ equal parts,
+  each with its own position and direction ($\mathbf{t} + \sigma \mathbf{g}$ at the distance $\sigma$ along the orbit). $n_\mathrm{sub}$ follows from a first trace along $\mathbf{t}$,
+  so that neighbouring points hit the wall closer
   than `h_res` (default 2 mm).
-* Out of the plane: strata in X = gamma psi, the union of equal-power and
-  equal-number quantiles and a geometric tail to X = 1000. Each node
+* Out of the plane: strata in $X = \gamma\psi$, the union of equal-power and
+  equal-number quantiles and a geometric tail to $X = 1000$. Each node
   carries the exact power and photon-number weight of its stratum.
 
 The result has no statistical noise; its error is the discretization,
 controlled by `h_res` and the number of strata. Every hit keeps the source,
-the angle X and the critical energy, so that energy-dependent quantities
+the angle $X$ and the critical energy, so that energy-dependent quantities
 (reflectivity, desorption yield) can be computed from it later.
 
 Fringe fields are included as they are in the sources: the bend fringe
 ramps and the solenoid ramps radiate with their own curvature and direction.
 The local synchrotron-radiation formulas assume that the field changes
-little over the formation length (rho / gamma); in short ramps the
+little over the formation length ($\rho / \gamma$); in short ramps the
 low-energy part of the spectrum (edge radiation) is not described.
 
 Reflected light is computed from the result ([reflection.md](reflection.md)).
@@ -80,38 +80,38 @@ written against its beam direction (synrad3d's `photon_direction = -1`).
 
 `shinku.kosen.beam.beam_sigma` runs SAD once more for the equilibrium beam:
 `Emittance[]` gives the emittances of the three normal modes, and
-`NormalCoordinates[p]` the matrix N of the normal coordinates at every
+`NormalCoordinates[p]` the matrix $N$ of the normal coordinates at every
 source (p = element + fraction of its length). The beam matrix
-N^-1 diag(e1, e1, e2, e2, e3, e3) N^-T includes the x-y coupling and the
+$N^{-1}\, \mathrm{diag}(\epsilon_1, \epsilon_1, \epsilon_2, \epsilon_2, \epsilon_3, \epsilon_3)\, N^{-T}$ includes the x-y coupling and the
 dispersion (through the third mode). `radiation=False` takes the closed
 orbit without the energy sawtooth, as in `export_lattice`. Any emittance can be replaced, e.g.
 the vertical one of a ring with a coupling correction. (SAD's own
-`BeamMatrix` puts 0 and DP^2 on the diagonal of the third mode, which is
+`BeamMatrix` puts 0 and $\mathrm{DP}^2$ on the diagonal of the third mode, which is
 not the equilibrium beam when `CALC6D` is on.) The matrices are converted to
-offsets (x, x', y, y', delta) with kinematic slopes (SAD's px, py are
+offsets $(x, x', y, y', \delta)$ with kinematic slopes (SAD's px, py are
 canonical in a solenoid region).
 
 `direct_light(..., beam=beam)` integrates over the beam in two ways.
 
 * Deterministic quadrature (most slices). A ray that reaches the wall at
-  distance L from its emission point is moved, by a particle with offsets
-  z = (x, x', y, y'), by D = (x + L x', y + L y') across its direction;
-  nothing else of z matters there. D is Gaussian with covariance V S V^T
-  (S the beam matrix at the source), so each ray is replaced by
-  a few rays (`beam_rays`, default 8) at fixed points of D, each
-  emitted with the offsets of the most likely particle displaced by D,
-  E[z | D] = S V^T (V S V^T)^-1 D. These rays are traced, so a displacement
+  distance $L$ from its emission point is moved, by a particle with offsets
+  $z = (x, x', y, y')$, by $D = (x + L x', y + L y')$ across its direction;
+  nothing else of $z$ matters there. $D = V z$ is Gaussian with covariance $V \Sigma V^T$ ($\Sigma$ the beam matrix at the source), so
+  each ray is replaced by
+  a few rays (`beam_rays`, default 8) at fixed points of $D$, each
+  emitted with the offsets of the most likely particle displaced by $D$, $E[z \mid D] = \Sigma V^T (V \Sigma V^T)^{-1} D$. These
+  rays are traced, so a displacement
   across an edge (a step, a mask) puts the light on the other surface.
-  The points of D are those of one lattice (Kronecker sequence) over the
+  The points of $D$ are those of one lattice (Kronecker sequence) over the
   emission points, the opening angles and the rays, so that neighbouring
   rays fill the beam together. `beam_nodes=7` uses the same 7 x 7
   Gauss-Hermite nodes for every ray instead: exact second moments of the
   light on the wall, but 49 rays for each one. A ray that misses the wall
   takes its distance from the other rays of the same emission point and
   then from the hits of its own quadrature rays. The power of
-  each ray is the mean of the particles displaced by D (E[g^2 | D]), with the
+  each ray is the mean of the particles displaced by $D$, $E[g^2 \mid D]$, with the
   curvature linear in the offsets, from the field at 8 points of the beam
-  (+-2 sigma along the Cholesky columns).
+  ($\pm 2\sigma$ along the Cholesky columns).
 * Particles (slices whose power the beam size changes by more than
   `beam_ratio`, default 0.1, e.g. quadrupoles with the orbit near their
   axis). Every emission point is a particle of the beam, offset from the
@@ -120,7 +120,7 @@ canonical in a solenoid region).
   particle has its own position and direction, and the field is evaluated
   at its position, so that its curvature, power, photon number and critical
   energy are its own. In a quadrupole with the orbit on its axis all the
-  light comes from the beam size (<g^2> = k1^2 <x^2 + y^2>). This part has
+  light comes from the beam size, $\langle g^2 \rangle = k_1^2 \langle x^2 + y^2 \rangle$. This part has
   the error of a quasi-Monte Carlo integral (about the inverse of the
   number of emission points).
 
@@ -165,9 +165,9 @@ tracer, so that their agreement does not test these.
   (outside the repository, with the beam size, 4e6 photons) all parts of
   the chamber agree within 2 standard deviations (0.02 % to 1 % on the main
   parts).
-* Beam quadrature, analytic: behind a bend, with correlated y and y', the
+* Beam quadrature, analytic: behind a bend, with correlated $y$ and $y'$, the
   added vertical variance of the light agrees with
-  sigma_y^2 + 2 L <yy'> + L^2 sigma_y'^2 to 2e-6; on a wall that starts
+  $\sigma_y^2 + 2 L \langle y y' \rangle + L^2 \sigma_{y'}^2$ to 2e-6; on a wall that starts
   0.5 mm above the orbit plane the power agrees with 256 particles per
   slice to 0.1 % (`tests/test_beam.py`).
 * Analytic: a sector bend and a flat wall beyond its exit. All the power and
@@ -199,22 +199,22 @@ tracer, so that their agreement does not test these.
   energy offset), they agree with SAD's to 1e-7 - 2e-6 in quadrupoles, a
   sextupole, skew multipoles and a drift in a solenoid, and to 1e-4 in the
   body of a bend (radiation damping and excitation inside the bend, which
-  SAD includes). The vertical beta and alpha agree with SAD's Twiss.
+  SAD includes). The vertical $\beta$ and $\alpha$ agree with SAD's Twiss.
 * Beam on the wall, analytic: in a bend (uniform field) the power does not
   change and the width of the light on a flat wall grows by
-  sigma_y^2 + <D^2> sigma_y'^2 (D: distance to the wall); in a quadrupole
-  with the orbit on its axis the power is that of <g^2> = k1^2 <x^2 + y^2>
+  $\sigma_y^2 + \langle L^2 \rangle \sigma_{y'}^2$ ($L$: distance to the wall); in a quadrupole
+  with the orbit on its axis the power is that of $\langle g^2 \rangle = k_1^2 \langle x^2 + y^2 \rangle$
   (to 1 % with 64 particles per slice).
 * Beam, synrad3d: the same test ring and chamber with SAD's equilibrium
   horizontal emittance and energy spread and a vertical emittance of 1e-9 m.
   Total power and photon rate agree to 1e-4 and 7e-4. The added vertical
   width of the light (rms over the beam-free case) in Kosen agrees with
   the one expected from its beam matrices to 1 %. synrad3d starts the
-  particle with x' = sqrt(e / beta) (r2 + alpha r1) (Bmad's
-  synrad3d_utils.f90, sr3d_emit_photon), i.e. <x x'> = +alpha e instead of
-  -alpha e. In a copy of the ring without coupling and without vertical
+  particle with $x' = \sqrt{\epsilon / \beta}\, (r_2 + \alpha r_1)$ (Bmad's
+  synrad3d_utils.f90, sr3d_emit_photon), i.e. $\langle x x' \rangle = +\alpha\epsilon$ instead of $-\alpha\epsilon$.
+  In a copy of the ring without coupling and without vertical
   dispersion its added width is therefore only 0.43 to 0.50 of Kosen's at
-  4 places on the wall, as expected with the sign of <y y'> reversed; with
+  4 places on the wall, as expected with the sign of $\langle y y' \rangle$ reversed; with
   the sign corrected it agrees with Kosen to 0.5 % (8 runs of 1.1e6 photons,
   statistical error 0.1 to 0.5 %).
   In the ring with coupling and vertical dispersion the ratio is 0.60 to 0.95
@@ -242,16 +242,16 @@ the light by its emission point showed two separate reasons:
 * **Fringe ramps of bends with `FRINGE = 0`.** Some weak, short bends had F1
   set but FRINGE = 0. SAD then tracks and radiates a hard edge, and so does
   Kosen. The synrad3d build used there radiates the ramps of every bend with
-  F1. With F1 comparable to the length L, this lowers the power by the
-  factor 1 - F1 / (3 L). `shinku.kosen.sources.with_bend_ramps`
+  F1. With F1 comparable to the length $L$, this lowers the power by the
+  factor $1 - F_1 / (3 L)$. `shinku.kosen.sources.with_bend_ramps`
   gives a table in which every bend with F1 > 0 has its ramps; the light of
   these bends then agrees with synrad3d within 1 %. A real magnet has the
   ramp, so this is the better choice for heat loads.
 * **Slopes of photons emitted against s.** With `photon_direction = -1`
-  synrad3d gives the photon the transverse momenta (x', y') of the orbit and
-  a negative longitudinal one, so that the photon starts with the slope -x'
-  instead of x'. The orbit slope, the angle in the fringe ramps and the
-  correlation <x x'> of the beam are all reversed. Kosen with reversed
+  synrad3d gives the photon the transverse momenta $(x', y')$ of the orbit and
+  a negative longitudinal one, so that the photon starts with the slope $-x'$ instead of $x'$. The
+  orbit slope, the angle in the fringe ramps and the
+  correlation $\langle x x' \rangle$ of the beam are all reversed. Kosen with reversed
   slopes reproduces that result to 0.1 %, and synrad3d with the sign
   corrected agrees with Kosen within its statistics (0.4 %). Runs with
   `photon_direction = +1` are not affected.
@@ -276,7 +276,7 @@ the light by its emission point showed two separate reasons:
   orbit, and the mean photon energy of synrad3d's generator with theory
   (1e-5). With the patches scaled to `FSHIFT` the difference is 0.06 % (1.0
   standard deviation). When two programs are compared, compare their closed
-  orbits (x and delta) first.
+  orbits ($x$ and $\delta$) first.
 * **Light of the final quadrupoles and energy sawtooth.** Without reflections
   Kosen was 0.7 % higher on the chamber upstream of the interaction point of one
   ring (3.6 standard deviations) and 1.4 % on the beam pipe around the interaction

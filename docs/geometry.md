@@ -40,8 +40,8 @@ hit = sc.trace(origins, dirs)    # t, object, prim, tag, u, v, normal
   other face or hits the hole's wall (a cylinder or prism of the plate's
   thickness), exactly. A screen with tens of thousands of holes costs one
   object, has no polygon error, and keeps the transmission of thick holes
-  (direct flight through a cylinder of length L and radius R:
-  1 + x^2/2 - x/2 sqrt(x^2 + 4), x = L/R, reproduced in the C++ tests).
+  (direct flight through a cylinder of length $L$ and radius $R$: $1 + \frac{x^2}{2} - \frac{x}{2} \sqrt{x^2 + 4}$, $x = L/R$, reproduced
+  in the C++ tests).
   The plate's four narrow sides are not surfaces (plates are joined to
   other walls there). Several arrays per plate allow groups of holes with
   gaps between them.
@@ -60,7 +60,7 @@ between neighbouring cells so the mesh is watertight).
 `write_stl` and `write_obj` (one group per tag) export it, e.g. to inspect
 it in a CAD viewer or to hand a local region with its fine structure to a
 field solver that needs real geometry. The tests check that the explicit
-mesh converges to the exact plate as 1/n_arc^2.
+mesh converges to the exact plate as $1/n_\mathrm{arc}^2$.
 
 `direct_light` takes a `Scene` (or a `Wall`); its hits carry the object,
 the tag and the surface coordinates, and `Hits.per_tag(scene)` sums power

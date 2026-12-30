@@ -47,7 +47,7 @@ total power given to the water).
   such a cross section.
 * The vacuum side is insulated, and so is the outside unless it is cooled: for the
   air, `cool(h, ...)` on the outer faces. Free convection and radiation together
-  are typically 5 to 10 W/m^2/K. This is little for copper with water close to
+  are typically 5 to 10 W/m²/K. This is little for copper with water close to
   the light, and can matter for parts that are far from the water.
 * `mirror=1` halves the model at y = 0. It is right only if the light is
   symmetric as well: with a vertical orbit distortion it is not.
@@ -70,8 +70,8 @@ warning.
 dense compared with the cells, otherwise single rays appear as hot spots:
 
 * `h_res`, the distance of the rays along the wall, must be much smaller than
-  h / theta to resolve a face of height h that light at the angle theta to the
-  wall meets, and `max_sub` large enough to allow it (per slice of the orbit);
+  $h / \theta$ to resolve a face of height $h$ that light at the angle $\theta$ to the wall
+  meets, and `max_sub` large enough to allow it (per slice of the orbit);
 * `n_power`, the number of directions out of the plane of the orbit (24 by
   default), is too small for cells below about a millimetre: use 100 or more,
   with a small `n_number`, and check that the temperature does not change;
