@@ -3,7 +3,7 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
-## 0.1.3 (not released yet)
+## 0.1.3 (2026-12-30)
 
 Corrections that change results:
 
