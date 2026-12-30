@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shinku-sim"
-version = "0.1.3"
+version = "0.1.4"
 description = "Vacuum-system simulation for accelerators, driven by SAD lattices"
 dynamic = ["readme"]            # setup.py: README.md with full links
 license = "BSD-3-Clause"

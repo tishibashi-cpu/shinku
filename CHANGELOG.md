@@ -3,7 +3,7 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
-## 0.1.4 (not released yet)
+## 0.1.4 (2026-12-30)
 
 - `direct_light_in_parts` (`shinku.kosen.parts`) and `Light.in_parts`: direct light with more rays than fit into the memory.
   The rays are traced part by part, and only sums are kept; with a folder, an interrupted calculation goes on where it stopped.
