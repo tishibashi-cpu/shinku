@@ -6,6 +6,8 @@ second number.
 ## 0.1.4 (not released yet)
 
 - `SHINKU_SAD_SAVED` = a folder: the answers of SAD are kept there, and the same calculation later runs without SAD.
+- Temperatures with `pyamg`: about 1 in 100 calculations stopped with "the linear equations did not converge", depending on
+  random numbers. Shinku now goes on from there with a new start. Results that were given are not affected.
 - Documentation: pressure around the interaction point of SuperKEKB,
   and where scattering on the gas costs beam in both rings; formulas as mathematics.
 

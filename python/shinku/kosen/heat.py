@@ -690,14 +690,22 @@ def _linear(a, b, tol):
         return sla.spsolve(a.tocsc(), b)
     if not np.any(b):
         return np.zeros(len(b))
+    def left_of(t):
+        return np.linalg.norm(a @ t - b) / np.linalg.norm(b)
+
     try:
         import pyamg
-        t = pyamg.smoothed_aggregation_solver(a).solve(b, tol=tol, accel="cg", maxiter=500)
+        t = np.zeros(len(b))
+        for _ in range(5):      # pyamg starts from random numbers; about 1 in 100 times it stalls
+            t = pyamg.smoothed_aggregation_solver(a).solve(b, x0=t, tol=tol, accel="cg", maxiter=200)
+            left = left_of(t)
+            if left < 100 * tol:
+                break
     except ImportError:
         d = a.diagonal()
         t, _ = sla.cg(a, b, rtol=tol, atol=0, maxiter=20000,
                       M=sla.LinearOperator(a.shape, lambda v: v.ravel() / d))
-    left = np.linalg.norm(a @ t - b) / np.linalg.norm(b)
+        left = left_of(t)
     if not left < 100 * tol:
         raise RuntimeError(f"the linear equations did not converge (residual {left:.1e})")
     return t

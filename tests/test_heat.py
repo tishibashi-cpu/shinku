@@ -266,3 +266,30 @@ def test_light_of_a_bend_on_a_gasket():
     assert r.power["gasket"] == pytest.approx(face + top, rel=0.015)
     assert r.heat_out["cooling 1"] == pytest.approx(r.heat_in, rel=1e-6)
     assert r.peak().part == "gasket" and r.peak().T > 0
+
+
+@pytest.mark.parametrize("stalls, works", [(3, True), (9, False)])
+def test_equations_when_pyamg_stalls(monkeypatch, stalls, works):
+    """pyamg stalls now and then, depending on its random numbers: go on from there."""
+    pyamg = pytest.importorskip("pyamg")
+    from shinku.kosen.heat import _linear
+
+    a = pyamg.gallery.poisson((80, 80), format="csr")
+    b = np.random.default_rng(1).random(a.shape[0])
+    build, starts = pyamg.smoothed_aggregation_solver, []
+
+    class Solver:
+        def __init__(self, a):
+            self.inner = build(a)
+
+        def solve(self, b, x0, maxiter, **kw):
+            starts.append(np.abs(x0).max())
+            return self.inner.solve(b, x0=x0, maxiter=1 if len(starts) <= stalls else maxiter, **kw)
+
+    monkeypatch.setattr(pyamg, "smoothed_aggregation_solver", Solver)
+    if works:
+        assert np.linalg.norm(a @ _linear(a, b, 1e-9) - b) < 1e-7 * np.linalg.norm(b)
+        assert len(starts) == 4 and starts[0] == 0 and min(starts[1:]) > 0
+    else:
+        with pytest.raises(RuntimeError, match="did not converge"):
+            _linear(a, b, 1e-9)
