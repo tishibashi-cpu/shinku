@@ -1,6 +1,5 @@
 """SuperKEKB: light around the interaction point of both rings, with reflections
-(docs/results/superkekb.md). Three minutes with four threads. The scattering factors of
-copper are downloaded from CXRO (LBNL) at the first use.
+(docs/results/superkekb.md). Three minutes with four threads.
 
     SHINKU_SAD=/path/to/SAD/bin/gs python3 ir.py [folder of the figures]
 """

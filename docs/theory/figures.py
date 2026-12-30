@@ -1,6 +1,4 @@
 """Figures of the theory pages. A few seconds: python3 docs/theory/figures.py
-
-The scattering factors of copper are downloaded from CXRO (LBNL) at the first use.
 """
 
 import warnings

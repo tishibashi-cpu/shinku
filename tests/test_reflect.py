@@ -161,6 +161,22 @@ def test_absorbing_tags():
         reflect_light(h, wall, {"other": Surface(None)}, n_photons=100)
 
 
+def test_scattering_factors_without_a_download(tmp_path, monkeypatch):
+    from shinku.kosen import optics
+
+    def no_answer(url, path):
+        raise AssertionError(url)
+
+    monkeypatch.setattr(optics, "_download", no_answer)
+    for element in optics.ATOMIC_WEIGHT:
+        e, f1, f2 = optics.read_scattering_factors(optics.fetch_scattering_factors(element, tmp_path))
+        assert e[0] < 31 and e[-1] == 30000 and np.all(np.diff(e) >= 0) and np.all(f2 > 0)
+    assert not list(tmp_path.iterdir())
+    own = tmp_path / "cu.nff"           # a file of one's own comes first
+    own.write_text("E(eV) f1 f2\n30 1 1\n")
+    assert optics.fetch_scattering_factors("Cu", tmp_path) == own
+
+
 def test_download_error_says_what_to_do(tmp_path, monkeypatch):
     from urllib.error import HTTPError
 
@@ -174,6 +190,7 @@ def test_download_error_says_what_to_do(tmp_path, monkeypatch):
 
     monkeypatch.setattr(optics.urllib.request, "urlopen", no_answer)
     monkeypatch.setattr(optics.time, "sleep", lambda s: None)
+    monkeypatch.setattr(optics.importlib.util, "find_spec", lambda name: None)      # not installed
     with pytest.raises(OSError, match="522") as e:
         optics.fetch_scattering_factors("Cu", tmp_path)
     assert str(tmp_path / "cu.nff") in str(e.value) and len(calls) == 3

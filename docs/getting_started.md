@@ -35,7 +35,7 @@ The light is traced on all processors; the environment variable `OMP_NUM_THREADS
 
 ### Optional packages
 
-numpy and scipy are always installed. More:
+numpy, scipy and periodictable (scattering factors of the elements) are always installed. More:
 
 | Extra | Adds | Needed for |
 |---|---|---|

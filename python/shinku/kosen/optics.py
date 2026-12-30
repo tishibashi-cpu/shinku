@@ -7,10 +7,11 @@ Gullikson and Davis, At. Data Nucl. Data Tables 54, 181 (1993)):
 
     n = 1 - r_e lambda^2 / (2 pi) sum_k n_k (f1_k - i f2_k).
 
-The scattering factors are not part of Shinku. ``fetch_scattering_factors``
-downloads the file of an element from the web site of the Center for X-Ray
-Optics (LBNL) into a cache directory ($SHINKU_CACHE, default
-~/.cache/shinku) at first use.
+The scattering factors are not part of Shinku. They come with the Python
+package ``periodictable``, which is installed with Shinku. A file in the cache
+directory ($SHINKU_CACHE, default ~/.cache/shinku, folder ``henke``) is used
+first, for example a newer one from the web site of the Center for X-Ray Optics
+(LBNL). Without either, ``fetch_scattering_factors`` downloads it from there.
 
 ``Reflectivity.from_table`` takes any table R(energy, grazing angle), and
 ``Reflectivity.read_synrad3d`` reads the reflectivity files of synrad3d
@@ -21,6 +22,7 @@ Energies in eV, grazing angles in rad.
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import re
 import time
@@ -67,11 +69,16 @@ def _download(url: str, path: Path, tries: int = 3, pause: float = 3.0) -> bytes
 
 
 def fetch_scattering_factors(element: str, directory=None) -> Path:
-    """Path of the scattering-factor file of an element; downloaded if it is
-    not yet in the directory (default: the cache)."""
+    """Path of the scattering-factor file of an element: in the directory
+    (default: the cache), else in the package ``periodictable``, else
+    downloaded into the directory."""
     d = Path(directory) if directory is not None else cache_dir() / "henke"
     path = d / f"{element.lower()}.nff"
     if not path.exists():
+        package = importlib.util.find_spec("periodictable")
+        for folder in (package and package.submodule_search_locations) or ():
+            if (file := Path(folder) / "xsf" / path.name).exists():
+                return file
         d.mkdir(parents=True, exist_ok=True)
         data = _download(HENKE_URL.format(element.lower()), path)
         if b"f1" not in data[:200]:
@@ -86,6 +93,7 @@ def read_scattering_factors(path):
     """Energy [eV], f1, f2 of a .nff file, without the rows lacking f1."""
     a = np.loadtxt(path, skiprows=1)
     a = a[a[:, 1] > -9000]
+    a = a[np.argsort(a[:, 0], kind="stable")]       # two rows of Si are swapped, at 1839 eV
     return a[:, 0], a[:, 1], a[:, 2]
 
 
@@ -192,7 +200,7 @@ class Reflectivity:
                     n_energy: int = 1000, n_angle: int = 500, angle_min: float = 1e-5):
         """layers: Layer objects from the top to the substrate (one Layer:
         a bare surface). factors: directory with .nff files, or a function
-        element -> (E, f1, f2); default: the download cache."""
+        element -> (E, f1, f2); default: ``fetch_scattering_factors``."""
         if isinstance(layers, Layer):
             layers = [layers]
         if factors is None or isinstance(factors, (str, Path)):

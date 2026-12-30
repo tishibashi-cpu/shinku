@@ -29,9 +29,9 @@ power, photons = result.per_triangle(n_triangles)             # absorbed [W], [1
 with optional thin layers (Parratt's recursion) from the atomic scattering
 factors $f_1$, $f_2$ of Henke, Gullikson and Davis, on a fine grid in energy and
 grazing angle, averaged over the two polarizations. The scattering factors
-are downloaded from the web site of CXRO (LBNL) at first use and kept in a
-cache (`$SHINKU_CACHE`, default `~/.cache/shinku`, in its folder `henke`); they are not part of this repository.
-When the site does not answer, a file from another computer (`cu.nff` for copper) can be put there. A directory
+are not part of this repository: they come with the package `periodictable`, which is installed with Shinku, so no
+connection to the internet is needed. A file in `~/.cache/shinku/henke` (or `$SHINKU_CACHE/henke`), such as `cu.nff`
+from the web site of [CXRO](https://henke.lbl.gov/optical_constants/asf.html) (LBNL), is used before those of the package. A directory
 with the files, or a function, can be given instead (`factors=`).
 
 `Reflectivity.read_synrad3d` reads synrad3d's reflectivity files. The files

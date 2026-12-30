@@ -1,8 +1,6 @@
 """Tutorial, part 3: reflections (docs/tutorials/reflections.md). About a minute.
 
     SHINKU_SAD=/path/to/SAD/bin/gs python3 part3_reflections.py [folder of the figures]
-
-The scattering factors of copper are downloaded from CXRO (LBNL) at the first use.
 """
 
 import sys

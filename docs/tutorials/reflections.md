@@ -14,7 +14,7 @@ copper = Reflectivity.from_layers(Layer("Cu", 8.96))        # density in g/cm^3
 copper(energy, angle)                                       # eV and rad, from the surface
 ```
 
-The scattering factors of the elements are downloaded from CXRO (LBNL) at the first use.
+The scattering factors of the elements (Henke et al., CXRO, LBNL) come with the package `periodictable`, which is installed with Shinku.
 
 ![Reflectivity of smooth copper against the photon energy at four angles](img/reflectivity.png)
 

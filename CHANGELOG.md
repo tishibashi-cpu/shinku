@@ -5,8 +5,9 @@ second number.
 
 ## 0.1.5 (not released yet)
 
-- Scattering factors that cannot be downloaded: three tries, then an error that names the site and the place
-  for a file saved by hand. Before, only "HTTP Error 522".
+- Reflectivity without a download: the scattering factors come from the package `periodictable`, now installed with Shinku.
+  Before, the first calculation with a material needed the web site of CXRO, and stopped when the site did not answer.
+  Files that were downloaded before are used first, so results do not change.
 
 ## 0.1.4 (2026-12-30)
 
