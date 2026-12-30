@@ -66,6 +66,19 @@ to $\xi^2 K_{1/3}^2(\xi)$ for the $\pi$ polarization, where $K$ are modified Bes
 from the plane is thus softer. Every ray in Kosen keeps its $X$ and $E_c$. With them, the reflectivity and
 the number of photons above an energy can be averaged over the exact spectrum of the ray.
 
+Read the other way round, the variable $\xi$ gives the angle at which a photon energy ends, $\xi \approx 1$. For
+photons far below $E_c$ this is
+
+$$
+\psi \approx \frac{1}{\gamma} \left( \frac{E_c}{E} \right)^{1/3} \sim \left( \frac{\lambda}{\rho} \right)^{1/3} ,
+$$
+
+which no longer depends on the beam energy, only on the wavelength $\lambda$ and the radius $\rho$. The reason is
+the length of the orbit over which the waves add up. An observer at the angle $\psi$ sees the wave run ahead of
+the particle. While the lead is well below a wavelength the waves add up; beyond it they cancel. Over the
+length $\rho\psi$ on which the particle's own direction turns by $\psi$, the lead is about $\rho\psi^3$. A long wave
+tolerates a larger one, and so a larger angle.
+
 ## Along the closed orbit
 
 A lattice is not a circle. In each element, the closed orbit is integrated with the fields of the

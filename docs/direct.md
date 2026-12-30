@@ -176,22 +176,23 @@ tracer, so that their agreement does not test these.
 * synrad3d (run as an external program, no reflections, beam emittances
   set to almost zero) on the invented test ring converted with Bmad's
   `sad_to_bmad.py`, a 60 x 40 mm rectangular chamber, light from the first
-  38 m, 2e6 photons:
+  38 m; total power and photon rate from 3.4e7 photons (16 seeds), the rest from 2e6:
 
   | Quantity | Agreement |
   |---|---|
-  | Total power on the wall | 1.1e-4 |
-  | Total photon rate | 2.5e-4 |
+  | Total power on the wall | -1.5e-3 (statistical error 0.3e-3); +0.8e-3 without the ramp below |
+  | Total photon rate | 1e-5 (4e-5) |
   | Power along s in 0.5 m bins | within statistics, except one bin (below) |
   | Power profile across the wall height, per 0.05-0.3 mm bin | 1-2 % (statistics) |
   | Power-weighted mean height of the light | 1 um |
   | Photon profile across the wall height, per bin | 0.002-0.003 of the total |
   | Wall side hit (outer, inner, top, bottom) | identical |
 
-  The one differing bin is the light from the entrance ramp of a bend whose
+  (Values: Kosen / synrad3d - 1.) The one differing bin is the light from the entrance ramp of a bend whose
   ramp begins inside the vertical bend in front of it: the synrad3d build
   used then radiates the bend with a hard edge, while Kosen keeps the ramp,
-  which agrees with SAD's energy loss per element. The exit ramps and the
+  which agrees with SAD's energy loss per element. This is 0.2 % of the total
+  power, more in synrad3d. The exit ramps and the
   other entrance ramps agree in 5 cm bins of the emission point.
 
 * Beam matrices: transported from one source to another in the same element
@@ -207,7 +208,8 @@ tracer, so that their agreement does not test these.
   (to 1 % with 64 particles per slice).
 * Beam, synrad3d: the same test ring and chamber with SAD's equilibrium
   horizontal emittance and energy spread and a vertical emittance of 1e-9 m.
-  Total power and photon rate agree to 1e-4 and 7e-4. The added vertical
+  Total power and photon rate agree to 1.4e-3 and 5e-4 (the beam does not change
+  the emitted light in synrad3d, see below). The added vertical
   width of the light (rms over the beam-free case) in Kosen agrees with
   the one expected from its beam matrices to 1 %. synrad3d starts the
   particle with $x' = \sqrt{\epsilon / \beta}\, (r_2 + \alpha r_1)$ (Bmad's
