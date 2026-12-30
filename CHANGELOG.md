@@ -3,6 +3,10 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
+## 0.2.2 (not released yet)
+
+- SuperKEKB example `conditioning.py`: also three gauges next to bellows replaced in the winter stop.
+
 ## 0.2.1 (2026-12-31)
 
 - SuperKEKB examples with measurements: gauges next to replaced chambers against `forecast`

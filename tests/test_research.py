@@ -413,3 +413,4 @@ def test_superkekb_examples_with_measurements(tmp_path):
                            check=True, env=env, capture_output=True, text=True)
         assert {"conditioning": "2026ab, all days", "rga": "4 of 6"}[name] in r.stdout
     assert (tmp_path / "superkekb_conditioning.png").exists()
+    assert (tmp_path / "superkekb_bellows.png").exists()

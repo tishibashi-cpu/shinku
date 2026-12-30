@@ -309,6 +309,35 @@ the fit, not what changes later.
 - One yield stands for all gases, and the gauges at 10⁻⁸ Pa (D03_L04 and D01 before the shutdown) are at their lower limit:
   the walls there may have been cleaner than assumed.
 
+### Bellows replaced in the winter stop
+
+Between 2025c and 2026ab bellows were replaced near the gauge D11_L21 and near D04_L02 and D04_L03, and the beam pipes there were
+inspected and cleaned. The same script fits the first 600 A h after the stop and leaves the other 3400 A h to `forecast`.
+
+The old walls are the difficulty. All three gauges stood at 14 to 19 × 10⁻⁸ Pa/A before the stop and were still falling, and all getters of
+the ring were activated anew in the stop. So the gas that the old walls add afterwards is not known. The two curves are the limits:
+as much as in the last days before the stop, or nothing.
+
+![Readings of three gauges next to replaced bellows against the beam dose, with two fits and forecasts](img/superkekb_bellows.png)
+
+| Gauge | before the stop | first day | 600 A h | June 2026 | Gas of the old walls | α | measured / forecast after 600 A h (95 % within) |
+|---|---|---|---|---|---|---|---|
+| | 10⁻⁸ Pa/A | 10⁻⁸ Pa/A | 10⁻⁸ Pa/A | 10⁻⁸ Pa/A | | | |
+| D11_L21 | 13.6 | 1683 | 25.3 | 5.5 | as before | 1.14 | 0.39 (0.34 to 0.74) |
+| | | | | | none | 1.02 | 0.95 (0.74 to 1.35) |
+| D04_L02 | 15.6 | 159 | 11.1 | 4.4 | as before | 1.22 | 0.47 (0.27 to 0.68) |
+| | | | | | none | 0.60 | 1.26 (0.92 to 1.88) |
+| D04_L03 | 18.7 | 469 | 17.5 | 5.8 | as before | 1.10 | 0.53 (0.30 to 0.80) |
+| | | | | | none | 0.76 | 1.36 (0.92 to 2.06) |
+
+- **The old level is the wrong start after such a stop.** With it the forecast is two to three times too high, and all three gauges fell
+  below that level. This is what D02_L17 and D05_L23 showed above.
+- **With the new surface alone the forecast is right within about a factor of 2** over 3400 A h, and α is 0.6 to 1.0. That was seen
+  after the fact, so it is no proof that the old walls gave nothing.
+- The readings do not fall evenly. At D11_L21 they halved between 14 and 18 February (350 to 390 A h) and fell by a third between 17
+  and 21 March. The first step is inside the period of the fit: a fit that ends before it, at 350 A h, gives α = 0.78 there and a forecast
+  2.5 times too high. The reasons for the steps are not known to us, and a model of the dose alone cannot foresee them.
+
 ## Gas from the walls, from a residual gas analyser
 
 In spring 2019 a residual gas analyser (RGA) in the straight section D02 of the LER recorded partial pressures. `rga.py` takes how

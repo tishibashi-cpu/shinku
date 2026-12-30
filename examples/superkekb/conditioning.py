@@ -6,7 +6,8 @@ the first six weeks foretell the following five months? (docs/results/superkekb.
 Each gauge is looked at alone. Its reading per ampere is that of the old walls, as before the
 shutdown, plus gas from the new surface, whose yield falls as (1 + dose/D0)^-alpha with a dose that
 starts from 0. The size of the new part and alpha are fitted to the run 2025c only; ``forecast``
-then goes on through 2026ab.
+then goes on through 2026ab. The second part does the same for bellows that were replaced in the
+winter stop between the two runs, from the first 600 A h of 2026ab.
 """
 
 import sys
@@ -39,16 +40,16 @@ place.pump(1.0, (0, 1))
 D0 = 1.0                                                    # [A h]; any value far below the doses
 edges = np.geomspace(5, 1.05 * q[-1], 200)                  # short intervals of dose
 alphas = np.arange(0, 3.001, 0.02)
-decay = []
+yields = []
 for a in alphas:                                            # current 1 A: the duration is the dose
     r = forecast(place, np.ones((200, 1)), np.diff(np.r_[0, edges]) * 3600, 1.0, D0 * 3600, a)
-    decay.append(np.interp(q, (edges[1:] * edges[:-1])**0.5, r.pressure[1:, 0]))
-    decay[-1] /= decay[-1][0]
-decay = np.array(decay)
+    yields.append(r.pressure[1:, 0])
 
 
-def extrapolate(y, old, days):
+def extrapolate(y, dose, old, days):
     """Smallest relative deviations on these days; the reading per ampere of all days, and alpha."""
+    decay = np.array([np.interp(dose, (edges[1:] * edges[:-1])**0.5, v) for v in yields])
+    decay /= decay[:, :1]
     s = decay[:, days] / y[days]
     size = np.maximum((s * (1 - old / y[days])).sum(1) / (s**2).sum(1), 0)
     chi = (((old + size[:, None] * decay[:, days]) / y[days] - 1) ** 2).sum(1)
@@ -64,9 +65,10 @@ for g, work in WORK.items():
     per_a = data[g] / data["current_A"]
     old = np.median(per_a[before][-10:])
     y = per_a[since]
-    line, alpha = extrapolate(y, old, np.nonzero(fit)[0])
+    line, alpha = extrapolate(y, q, old, np.nonzero(fit)[0])
     # spread: the same with days drawn at random
-    many = [extrapolate(y, old, rng.choice(np.nonzero(fit)[0], fit.sum())) for _ in range(300)]
+    many = [extrapolate(y, q, old, rng.choice(np.nonzero(fit)[0], fit.sum()))
+            for _ in range(300)]
     band = np.percentile([m[0] for m in many], [2.5, 97.5], axis=0)
     low, high = np.percentile([m[1] for m in many], [2.5, 97.5])
     ratio = [np.median((y / line)[later[since] & (abs(q - d) < 150)]) for d in (700, 2000, 4000)]
@@ -100,3 +102,39 @@ fig.supxlabel("beam dose since the shutdown [A h]", fontsize=10)
 fig.supylabel("reading per current [Pa/A]", fontsize=10)
 fig.legend(*ax[0, 0].get_legend_handles_labels(), loc="outside upper center", ncols=4, frameon=False)
 fig.savefig(out / "superkekb_conditioning.png", dpi=130)
+
+# Bellows replaced in the winter stop, when all getters of the ring were activated too. The gas of
+# the old walls after that is not known: between nothing and as much as in the last days before the stop.
+data = np.genfromtxt(Path(__file__).parent / "data/ler_gauges_winter.csv", delimiter=",", names=True,
+                     dtype=None, encoding=None, skip_header=2)
+before, since = data["run"] == "2025c", data["run"] == "2026ab"
+q = data["dose_Ah"][since] - 601.0                          # beam dose since the winter stop [A h]
+fit = q < 600
+print("\nbellows replaced in the winter; readings in 1e-8 Pa/A, fit to the first 600 A h"
+      "\n         before  first day  600 A h  June   gas of the old walls   alpha"
+      "   measured / forecast after 600 A h (95 % within)")
+fig, ax = plt.subplots(1, 3, figsize=(11, 3.6), sharex=True, layout="constrained")
+for a, g in zip(ax, ("D11_L21", "D04_L02", "D04_L03")):
+    per_a = data[g] / data["current_A"]
+    y, last = per_a[since], np.median(per_a[before][-10:])
+    head = (f"{g}{1e8 * last:8.1f}{1e8 * y[0]:11.0f}{1e8 * np.median(y[fit][-5:]):9.1f}"
+            f"{1e8 * np.median(y[-10:]):6.1f}")
+    a.plot(q, y, "o", ms=2.6, color="#f47230", label="measured")
+    for name, old, c in (("as before the stop", last, INK), ("none", 0.0, "#257de0")):
+        line, alpha = extrapolate(y, q, old, np.nonzero(fit)[0])
+        x = (y / line)[~fit]
+        print(f"{head:41}   {name:20}{alpha:8.2f}{np.median(x):10.2f}  "
+              "({:.2f} to {:.2f})".format(*np.percentile(x, [2.5, 97.5])))
+        head = ""
+        a.plot(q[fit], line[fit], color=c, lw=1.4)
+        a.plot(q[~fit], line[~fit], color=c, lw=1.4, ls="--", label=f"gas of the old walls: {name}")
+    a.axhline(last, color=MUTED, lw=1.2, ls=":", label="before the stop")
+    a.set_xscale("log")
+    a.set_yscale("log")
+    a.yaxis.set_minor_formatter(NullFormatter())
+    a.set_title(f"{g}, bellows replaced", fontsize=9, loc="left")
+    style(a, None, None)
+fig.supxlabel("beam dose since the winter stop [A h]; fit to 600, then forecast (dashed)", fontsize=10)
+fig.supylabel("reading per current [Pa/A]", fontsize=10)
+fig.legend(*ax[0].get_legend_handles_labels(), loc="outside upper center", ncols=4, frameon=False)
+fig.savefig(out / "superkekb_bellows.png", dpi=130)
