@@ -45,6 +45,10 @@ for name, surface in surfaces.items():
     print(f"{name:18} after a reflection {100 * cell.power[later].sum() / cell.power.sum():5.2f} % "
           f"of the power, {100 * cell.photons[later].sum() / cell.photons.sum():5.1f} % of the "
           f"photons; shadow {p:.2f} +- {e:.2f} W, {n:.2e} +- {f:.0e} photons/s")
+soft = cases["direct"].between(22.11, 22.30)
+print(f"direct light in the shadow: {soft.photons.sum():.2e} photons/s, "
+      f"{1e6 * soft.power.sum():.0f} uW, {soft.power.sum() / soft.photons.sum() / 1.602e-19:.3f} eV, "
+      f"{1e3 * abs(soft.y).min():.0f} to {1e3 * abs(soft.y).max():.0f} mm from the middle")
 bright = cases["direct"].between(21, 21.6)
 print(f"photons on the bend: {bright.photons.sum() / 0.6 * 0.19:.2e} /s on the same length")
 

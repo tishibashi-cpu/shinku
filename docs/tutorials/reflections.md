@@ -75,6 +75,11 @@ The blue line is the direct light, before any reflection. The table is for one c
   power.
 - The shadow is not dark. With a rough wall it absorbs about a third of the photons that the same length
   of wall absorbs from the direct light in the bend (1.9 × 10¹⁸ /s).
+- Even the blue line is not zero there: 1.5 × 10¹⁶ photons/s, but only 16 µW. These are photons of far
+  below 1 eV (0.007 eV on average). The lower the energy, the wider the light spreads, and these leave the
+  plane of the orbit by 7 to 54 mrad instead of 1/γ = 0.17 mrad. They land 10 to 25 mm above and below the
+  middle: on the top and the bottom, which the mask does not cover, and on the round side, where its shadow
+  is shorter. They carry too little energy to heat the wall or to release gas.
 - Roughness matters most there. A smooth pipe reflects the light at its small angle further along
   the pipe, over the short shadow; a rough one scatters some of it into the shadow.
 - The two models differ by nearly a factor of two in the power in the shadow. The roughness of a
