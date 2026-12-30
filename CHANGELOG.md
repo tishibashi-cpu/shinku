@@ -3,6 +3,11 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
+## 0.1.5 (not released yet)
+
+- Scattering factors that cannot be downloaded: three tries, then an error that names the site and the place
+  for a file saved by hand. Before, only "HTTP Error 522".
+
 ## 0.1.4 (2026-12-30)
 
 - `direct_light_in_parts` (`shinku.kosen.parts`) and `Light.in_parts`: direct light with more rays than fit into the memory.

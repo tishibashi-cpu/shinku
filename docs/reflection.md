@@ -30,7 +30,8 @@ with optional thin layers (Parratt's recursion) from the atomic scattering
 factors $f_1$, $f_2$ of Henke, Gullikson and Davis, on a fine grid in energy and
 grazing angle, averaged over the two polarizations. The scattering factors
 are downloaded from the web site of CXRO (LBNL) at first use and kept in a
-cache (`$SHINKU_CACHE`); they are not part of this repository. A directory
+cache (`$SHINKU_CACHE`, default `~/.cache/shinku`, in its folder `henke`); they are not part of this repository.
+When the site does not answer, a file from another computer (`cu.nff` for copper) can be put there. A directory
 with the files, or a function, can be given instead (`factors=`).
 
 `Reflectivity.read_synrad3d` reads synrad3d's reflectivity files. The files

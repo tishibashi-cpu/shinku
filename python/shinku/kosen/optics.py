@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import os
 import re
+import time
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,6 +49,23 @@ def cache_dir() -> Path:
     return Path(os.environ.get("SHINKU_CACHE", Path.home() / ".cache" / "shinku"))
 
 
+def _download(url: str, path: Path, tries: int = 3, pause: float = 3.0) -> bytes:
+    """Contents of url. An OSError says what to do when the site does not answer."""
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:
+                return r.read()
+        except OSError as e:            # also HTTPError and URLError
+            error = e
+            if 400 <= getattr(e, "code", 0) < 500:
+                break
+        if i + 1 < tries:
+            time.sleep(pause)
+    raise OSError(f"no download of the scattering factors from {url} ({error}). Only the first "
+                  "calculation with a material needs the site. Try again later, "
+                  f"or save the file as {path}") from error
+
+
 def fetch_scattering_factors(element: str, directory=None) -> Path:
     """Path of the scattering-factor file of an element; downloaded if it is
     not yet in the directory (default: the cache)."""
@@ -55,8 +73,7 @@ def fetch_scattering_factors(element: str, directory=None) -> Path:
     path = d / f"{element.lower()}.nff"
     if not path.exists():
         d.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(HENKE_URL.format(element.lower()), timeout=60) as r:
-            data = r.read()
+        data = _download(HENKE_URL.format(element.lower()), path)
         if b"f1" not in data[:200]:
             raise RuntimeError(f"unexpected contents for {element} from {HENKE_URL}")
         tmp = path.with_suffix(".tmp")

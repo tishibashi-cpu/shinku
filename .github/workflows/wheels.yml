@@ -11,8 +11,29 @@ on:
 permissions:
   contents: read
 jobs:
-  wheels:
+  needed:
+    # Not after a push with a new version: release.yml builds and tests the same commit
     if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.version.outputs.go }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - id: version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)
+          test -n "$version"
+          if [ "$GITHUB_EVENT_NAME" = push ] &&
+             [ -z "$(git ls-remote --tags origin "refs/tags/v$version")" ]; then
+            echo "::notice::v$version is new: release.yml builds its packages"
+          else
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          fi
+  wheels:
+    needs: needed
+    if: needs.needed.outputs.go == 'yes'
     strategy:
       fail-fast: false
       matrix:
@@ -30,26 +51,18 @@ jobs:
         with:
           name: dist-${{ matrix.os }}
           path: dist/
-  anaconda:
-    # Next to Anaconda's OpenMP library, 0.1.1 stopped with "OMP: Error #15" or hung
-    needs: wheels
-    if: ${{ !github.event.repository.private }}
-    runs-on: macos-15
-    timeout-minutes: 20
-    defaults:
-      run:
-        shell: bash -el {0}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ inputs.ref || github.sha }}
-      - uses: conda-incubator/setup-miniconda@v3
+      # Next to Anaconda's OpenMP library, 0.1.1 stopped with "OMP: Error #15" or hung. In this job and not in
+      # one of its own, because a second macOS machine can take longer to get than all the rest
+      - if: runner.os == 'macOS'
+        uses: conda-incubator/setup-miniconda@v3
         with: { python-version: "3.12", channels: defaults, auto-activate-base: false }
-      - uses: actions/download-artifact@v7
-        with: { name: dist-macos-15, path: dist }
-      - run: conda install -y numpy=1.26 scipy=1.13 matplotlib scikit-learn
-      - run: pip install dist/*cp312*.whl
-      - run: |
+      - if: runner.os == 'macOS'
+        name: next to Anaconda
+        timeout-minutes: 20
+        shell: bash -el {0}
+        run: |
+          conda install -y numpy=1.26 scipy=1.13 matplotlib scikit-learn
+          pip install dist/*cp312*.whl
           python - <<'EOF'
           import ctypes, os, sys
           import numpy as np
@@ -61,7 +74,8 @@ jobs:
           KMeans(2, n_init=1).fit(np.random.rand(20000, 2))
           EOF
   source:
-    if: ${{ !github.event.repository.private }}
+    needs: needed
+    if: needs.needed.outputs.go == 'yes'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

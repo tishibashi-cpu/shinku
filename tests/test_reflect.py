@@ -159,3 +159,25 @@ def test_absorbing_tags():
     assert r.first.power.sum() == pytest.approx(1.0)
     with pytest.raises(KeyError):
         reflect_light(h, wall, {"other": Surface(None)}, n_photons=100)
+
+
+def test_download_error_says_what_to_do(tmp_path, monkeypatch):
+    from urllib.error import HTTPError
+
+    from shinku.kosen import optics
+
+    calls, code = [], [522]
+
+    def no_answer(url, timeout):
+        calls.append(url)
+        raise HTTPError(url, code[0], "<none>", None, None)
+
+    monkeypatch.setattr(optics.urllib.request, "urlopen", no_answer)
+    monkeypatch.setattr(optics.time, "sleep", lambda s: None)
+    with pytest.raises(OSError, match="522") as e:
+        optics.fetch_scattering_factors("Cu", tmp_path)
+    assert str(tmp_path / "cu.nff") in str(e.value) and len(calls) == 3
+    code[0] = 404                       # no use in asking again
+    with pytest.raises(OSError, match="404"):
+        optics.fetch_scattering_factors("Cu", tmp_path)
+    assert len(calls) == 4 and not list(tmp_path.iterdir())
