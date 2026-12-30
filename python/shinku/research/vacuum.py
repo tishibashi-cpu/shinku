@@ -1,6 +1,7 @@
 """Along a ``shinku.kiryu.line.Line``: gas loads and pumping speeds from readings, how the beam loss
 depends on each pump, and where more pumps and gauges help most (docs/research.md)."""
 
+from copy import copy
 from dataclasses import dataclass
 from typing import NamedTuple
 
@@ -84,6 +85,8 @@ def reconstruct(observations, start, *, prior=None, prior_error=None):
     ``std``  standard deviations of x from the readings and the prior; linear approximation, not
         valid for a parameter that ends at 0
     ``data_std``  the same from the readings alone; inf: they do not determine this parameter
+    ``covariance``  of x, as for ``std``: the error of a ratio or a sum of parameters needs it; nan
+        when some parameter is not determined
     ``pressures``  [observation][gas], per cell [Pa]
     ``predictions``  the readings that belong to x, per observation
     ``data_jacobian``  d(reading)/dx divided by the error of the reading, all observations in a row
@@ -113,7 +116,13 @@ def reconstruct(observations, start, *, prior=None, prior_error=None):
             q, s, h = map(_array, (g.source, g.pump, g.response))
             if q.shape != (n, x0.size) or s.shape != q.shape or h.shape != (data.size, n):
                 raise ValueError("inconsistent basis or observation dimensions")
-            gases.append((_matrix(g.line), g.line.gas, q, s, h))
+            if not np.any(g.line.speed > 0) and s.any():
+                # every pump is unknown: the matrix of the known part has no inverse, and needs none
+                some = copy(g.line)
+                some.speed = np.ones(n)
+                gases.append((_matrix(some) - diags(some.speed), g.line.gas, q, s, h))
+            else:
+                gases.append((_matrix(g.line), g.line.gas, q, s, h))
         blocks.append((gases, data, _array(obs.error, data.shape, True)))
 
     def evaluate(x):
@@ -146,6 +155,8 @@ def reconstruct(observations, start, *, prior=None, prior_error=None):
     _, every, j, result.pressures, result.predictions = evaluate(result.x)
     result.data_jacobian = j
     result.std, result.data_std = _deviations(every), _deviations(j)
+    result.covariance = (np.linalg.inv(every.T @ every) if np.isfinite(result.std).all()
+                         else np.full((len(x0), len(x0)), np.nan))
     result.data_rank = np.linalg.matrix_rank(j)
     result.singular_values = np.linalg.svd(j, compute_uv=False)
     result.identifiable = result.data_rank == len(x0)

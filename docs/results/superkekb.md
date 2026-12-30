@@ -263,5 +263,68 @@ changes by a factor of 2.5 from place to place (correlation 0.98).
 In both, the cooling of the neighbouring bellows and the contact between the flanges are assumptions as well. These
 are a few places, not a test of the whole ring.
 
-The calculations of the last three sections use drawings, positions of pumps and settings that are not public, so their scripts are not among the
-examples.
+The calculations from the pressure around the interaction point to here use drawings, positions of pumps and settings that
+are not public, so their scripts are not among the examples. Those of the next two sections are, with the measured values.
+
+## New surfaces after a shutdown
+
+Before the run 2025c (November and December 2025) some places of the LER were opened: a collimator was moved from D06V2 to
+D03V4, two collimators got new heads (D02V1, and D05V1 with titanium on top and tantalum at the bottom), and beam pipes
+were cleaned near the gauges D01_L10 and D01_L15. New surfaces give off much gas until light has cleaned them. How well does
+a fit to the first weeks foretell the rest?
+
+`conditioning.py` takes eight gauges at or near these places, up to about 13 m away. The reading per ampere is that of the
+old walls, as at the end of 2024, plus gas from the new surface with a yield $(1 + D/D_0)^{-\alpha}$, whose dose $D$ starts from 0 at the shutdown. Size and $\alpha$ are fitted to 2025c
+(600 A h). [`forecast`](../research.md#after-chambers-were-replaced) then goes on through January to June 2026 (4000 A h), which the fit has not seen.
+
+![Readings of eight gauges against the beam dose, with the fit and the forecast](img/superkekb_conditioning.png)
+
+Dots: medians of days with 0.9 to 1.5 A. Grey: 95 % range when the days of the fit are drawn at random. It holds only the scatter of
+the fit, not what changes later.
+
+| Gauge | Work | before | first day | end of 2025c | June 2026 | α (95 % range) | measured / forecast at 700, 2000, 4000 A h |
+|---|---|---|---|---|---|---|---|
+| | | 10⁻⁸ Pa/A | 10⁻⁸ Pa/A | 10⁻⁸ Pa/A | 10⁻⁸ Pa/A | | |
+| D03_L03 | D03V4, collimator moved to here | 1.8 | 103 | 16.5 | 4.6 | 0.68 (0.54 to 0.76) | 0.79, 0.79, 1.00 |
+| D03_L04 | D03V4, collimator moved to here | 1.3 | 190 | 28.1 | 6.1 | 0.64 (0.50 to 0.74) | 0.78, 0.74, 0.84 |
+| D06_L24 | D06V2, collimator taken out | 2.9 | 59 | 10.8 | 5.2 | 0.72 (0.60 to 0.83) | 0.81, 0.97, 1.31 |
+| D06_L25 | D06V2, collimator taken out | 1.8 | 55 | 14.7 | 6.9 | 0.52 (0.37 to 0.62) | 0.76, 1.08, 1.51 |
+| D02_L17 | D02V1, new heads | 20.2 | 487 | 28.3 | 14.7 | 1.86 (1.36 to 2.34) | 0.68, 0.77, 0.78 |
+| D05_L23 | D05V1, new heads | 12.6 | 65 | 12.9 | 5.1 | 2.14 (1.18 to 3.00) | 0.64, 0.44, 0.41 |
+| D01_L10 | flange opened, cleaned | 1.4 | 37 | 7.4 | 2.4 | 0.64 (0.60 to 0.68) | 0.65, 0.62, 0.91 |
+| D01_L15 | flange opened, cleaned | 0.8 | 7.9 | 1.6 | 1.5 | 0.96 (0.90 to 1.10) | 1.44, 1.15, 1.58 |
+
+- **At seven of the eight gauges the forecast is right within a factor of 1.6.** Over all days and gauges, measured / forecast is
+  0.84, with 95 % between 0.4 and 1.7. A calculation with one dose for the whole ring expects nothing new at these places: it would be
+  up to 145 times too low in 2025c, and still up to 15 times in 2026.
+- Where the collimator was put in or taken out, and at D01_L10, α is 0.5 to 0.7, at or a little below the 0.6 to 0.9 measured
+  for the yields of copper.
+- At D02_L17 and D05_L23 the old walls were not clean before either, and the model keeps them as they were. Both fell below that
+  level in 2026. A fitted α near 2 is no property of the surface but a sign that this model does not fit there.
+- At seven gauges the readings are 20 to 40 % below the forecast right after the winter stop. The model knows
+  only the dose. What happens without beam, such as pumping, or getters activated anew, is not in it; which of these it was has not been checked.
+- One yield stands for all gases, and the gauges at 10⁻⁸ Pa (D03_L04 and D01 before the shutdown) are at their lower limit:
+  the walls there may have been cleaner than assumed.
+
+## Gas from the walls, from a residual gas analyser
+
+In spring 2019 a residual gas analyser (RGA) in the straight section D02 of the LER recorded partial pressures. `rga.py` takes how
+they rise with the current on 50 days, and asks [`reconstruct`](../research.md#what-the-gauges-determine) what the walls gave off.
+The beam pipe is a plain 40 m of copper with getter strips and ion pumps of assumed speeds, each known within 50 %. The errors
+of the pressures are taken as 10 %.
+
+| Relative to H₂ | in the pressures, median (middle 68 % of the days) | from the walls |
+|---|---|---|
+| CO (mass 28) | 0.21 (0.17 to 0.25) | 0.13 ± 0.02 |
+| CO₂ | 0.025 (0.020 to 0.030) | 0.013 ± 0.002 |
+| CH₄ (mass 16) | 0.023 (0.020 to 0.030) | 0.0005 ± 0.0003 |
+
+- The readings alone determine none of the six unknowns, four gas loads and two speeds: more gas and faster pumps look the same.
+  The amounts are therefore known only as well as the pumps, to 50 %. The *ratios* of H₂, CO and CO₂ are known better,
+  because the same strips pump all three.
+- Methane is different. Getters do not pump it, so its small share of the gas makes a pressure like that of CO₂, and
+  its error is that of the ion pumps.
+- As a check, a vacuum gauge would show 5.1 × 10⁻⁸ Pa/A for these partial pressures. The RGA is near the gauges D02_L22 and D02_L23. When the beam was lost in the
+  same months, D02_L22 showed 4.9 × 10⁻⁸ Pa/A, and D02_L23 2.7 times more.
+- The errors contain no change of the relative speeds of the strips for the gases. Mass 28 may contain some nitrogen, and mass 16 fragments of
+  other gases.

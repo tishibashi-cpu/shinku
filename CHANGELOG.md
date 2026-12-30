@@ -3,6 +3,13 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
+## 0.2.1 (not released yet)
+
+- SuperKEKB examples with measurements: gauges next to replaced chambers against `forecast`
+  (`conditioning.py`), and partial pressures with `reconstruct` (`rga.py`).
+- `reconstruct` returns the `covariance` of the parameters, for the error of a ratio, and accepts a gas
+  for which every pumping speed is unknown.
+
 ## 0.2.0 (2026-12-31)
 
 - New module `shinku.research` for studies around a calculation, with a

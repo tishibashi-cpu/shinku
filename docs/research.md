@@ -28,8 +28,8 @@ SHINKU_SAD=/path/to/SAD/bin/gs python3 examples/research/history.py out
 
 All examples are in [`examples/research`](https://github.com/tishibashi-cpu/shinku/tree/main/examples/research)
 and use invented machines; numbers and figures below are theirs. The functions are called from Python only and
-are new: their arguments may still change. They have been tested against known solutions and artificial data, **not yet
-against a real machine**.
+are new: their arguments may still change. They have been tested against known solutions and artificial data. Two have been compared with measurements, `forecast` and
+`reconstruct`: see [SuperKEKB](results/superkekb.md#new-surfaces-after-a-shutdown).
 
 The pressure is that of a `Line` (`shinku.kiryu.line`), one dimension along the ring, one gas at a time:
 
@@ -58,6 +58,7 @@ h2 = Gas(line, source, pump, response)          # Q and P: cells x parameters; r
 fit = reconstruct([Observation([h2, co], data, error)], start, prior=1.0, prior_error=0.5)
 fit.x, fit.std                                  # the factors and their errors
 fit.data_std                                    # the errors without the prior; inf: not determined
+fit.covariance                                  # for the error of a ratio of two factors
 ```
 
 **Look at `data_std` first.** More gas and more pumping can give the same readings, and the fit then returns
@@ -135,6 +136,9 @@ r.pressure, r.loss, r.dose
 In the example two half-cells, 9 m of 216 m, are replaced after 2000 A h. In the first 50 A h afterwards the beam loss from CO is
 3 times higher than before, and 57 % of it comes from these 9 m. It is back within 10 % after 250 A h. A single dose
 for the whole ring shows none of this.
+
+At [SuperKEKB](results/superkekb.md#new-surfaces-after-a-shutdown), a fit to the first six weeks after a shutdown foretold the
+next five months within a factor of 1.6 at seven of eight gauges (medians).
 
 The pressure is the steady one for the mean yield of each interval. Pump-down, gas stored in getters and their
 saturation are not included.

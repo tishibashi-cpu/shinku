@@ -375,6 +375,26 @@ def test_importance_from_a_pilot():
         importance_from(pilot, target, [0])
 
 
+def test_reconstruct_with_only_unknown_pumps_and_a_ratio():
+    line = Line(np.linspace(0, 4, 9), 0.5)
+    source, pump = np.zeros((8, 2)), np.zeros((8, 2))
+    source[:, 0], pump[[1, 6], 1] = 1e-9, 1.0
+    truth = Line(line.edges, 0.5).pump(0.2, line.s[1]).pump(0.2, line.s[6])
+    truth.gas = 3 * source[:, 0]
+    p = truth.solve()
+    r = reconstruct([Observation([Gas(line, source, pump, np.eye(8))], p, 0.01 * p)], [1.0, 1.0])
+    assert r.x == pytest.approx([3, 0.2], rel=1e-6)
+    assert np.sqrt(np.diag(r.covariance)) == pytest.approx(r.std, rel=1e-6)
+    # the ratio of gas and speed is known better than either of them
+    d = np.array([1 / 3, -1 / 0.2])
+    assert np.sqrt(d @ r.covariance @ d) < 0.5 * min(r.std / r.x)
+    one = Gas(line, source, pump, np.eye(8)[:1])
+    flat = reconstruct([Observation([one], p[:1], 0.01 * p[:1])], [3.0, 0.2])
+    assert np.isnan(flat.covariance).all()
+    with pytest.raises(ValueError, match="nothing pumps"):
+        reconstruct([Observation([Gas(line, source, 0 * pump, np.eye(8))], p, p)], [1.0, 1.0])
+
+
 # ---- examples ----
 
 @pytest.mark.parametrize("name", ["gauges", "feedback", "temperatures"])
@@ -383,3 +403,13 @@ def test_examples_without_sad(name, tmp_path):
     subprocess.run([sys.executable, ROOT / f"examples/research/{name}.py", tmp_path], check=True,
                    env={**os.environ, "MPLBACKEND": "Agg"}, capture_output=True)
     assert (tmp_path / f"{name}.png").exists()
+
+
+def test_superkekb_examples_with_measurements(tmp_path):
+    pytest.importorskip("matplotlib")
+    env = {**os.environ, "MPLBACKEND": "Agg"}
+    for name in ("conditioning", "rga"):
+        r = subprocess.run([sys.executable, ROOT / f"examples/superkekb/{name}.py", tmp_path],
+                           check=True, env=env, capture_output=True, text=True)
+        assert {"conditioning": "2026ab, all days", "rga": "4 of 6"}[name] in r.stdout
+    assert (tmp_path / "superkekb_conditioning.png").exists()
