@@ -3,6 +3,11 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
+## 0.1.4 (not released yet)
+
+- Documentation: pressure around the interaction point of SuperKEKB, vacuum gauges of both rings against the calculation,
+  and where scattering on the gas costs beam in the LER; formulas as mathematics.
+
 ## 0.1.3 (2026-12-30)
 
 Corrections that change results:
