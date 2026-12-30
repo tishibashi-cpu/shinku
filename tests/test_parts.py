@@ -31,10 +31,12 @@ def profile(hits):
 
 
 def same(a, b):
-    assert (a.rays, a.parts, a.power, a.lost_power) == (b.rays, b.parts, b.power, b.lost_power)
+    # not to the last digit: with some versions of numpy it depends on where an array lies in the memory
+    assert (a.rays, a.parts) == (b.rays, b.parts)
+    assert (a.power, a.lost_power) == pytest.approx((b.power, b.lost_power), rel=1e-12)
     for k in ("y", "n"):
-        np.testing.assert_array_equal(a.value[k], b.value[k])
-    np.testing.assert_array_equal(a.value["piece"].power, b.value["piece"].power)
+        np.testing.assert_allclose(a.value[k], b.value[k], rtol=1e-12)
+    np.testing.assert_allclose(a.value["piece"].power, b.value["piece"].power, rtol=1e-12)
 
 
 def test_same_rays_as_in_one_go(case):
@@ -46,8 +48,8 @@ def test_same_rays_as_in_one_go(case):
     assert a.parts > 5 and parts == [(i + 1, a.parts) for i in range(a.parts)]
     assert a.rays == a.value["n"] == len(whole)
     np.testing.assert_allclose(a.value["y"], b["y"], rtol=1e-12)
-    np.testing.assert_array_equal(a.value["piece"].s, b["piece"].s)
-    np.testing.assert_array_equal(a.value["piece"].power, b["piece"].power)
+    np.testing.assert_allclose(a.value["piece"].s, b["piece"].s, rtol=1e-12)
+    np.testing.assert_allclose(a.value["piece"].power, b["piece"].power, rtol=1e-12)
     assert a.power == pytest.approx(whole.power.sum(), rel=1e-12)
     assert a.photons == pytest.approx(whole.photons.sum(), rel=1e-12)
     assert a.lost_power == pytest.approx(whole.lost_power, abs=1e-12 * a.power)
