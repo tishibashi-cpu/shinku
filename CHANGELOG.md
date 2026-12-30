@@ -5,6 +5,8 @@ second number.
 
 ## 0.1.4 (not released yet)
 
+- `direct_light_in_parts` (`shinku.kosen.parts`) and `Light.in_parts`: direct light with more rays than fit into the memory.
+  The rays are traced part by part, and only sums are kept; with a folder, an interrupted calculation goes on where it stopped.
 - `SHINKU_SAD_SAVED` = a folder: the answers of SAD are kept there, and the same calculation later runs without SAD.
 - Temperatures with `pyamg`: about 1 in 100 calculations stopped with "the linear equations did not converge", depending on
   random numbers. Shinku now goes on from there with a new start. Results that were given are not affected.

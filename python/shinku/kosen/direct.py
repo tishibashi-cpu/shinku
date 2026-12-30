@@ -377,7 +377,7 @@ def direct_light(src: Sources, table: ElementTable, wall, current: float = 1.0,
                  chunk: int = 2_000_000, beam=None, n_beam: int = 8, seed: int = 1,
                  reverse: bool = False, beam_nodes: int | None = None, beam_ratio: float = 0.1,
                  method: str = "auto", n_photons: int = 1_000_000,
-                 sequence: str = "random", beam_rays: int = 8) -> Hits:
+                 sequence: str = "random", beam_rays: int = 8, _parts=None) -> Hits:
     """Trace the direct light of the sources onto the wall.
 
     current: beam current [A]. select: boolean mask or indices of the
@@ -392,8 +392,8 @@ def direct_light(src: Sources, table: ElementTable, wall, current: float = 1.0,
     the module docstring), each with the power of the particles that arrive
     there; more of them give smoother results on small areas. beam_nodes: instead, the same
     beam_nodes^2 Gauss-Hermite nodes for every ray, which needs many more
-    rays (7: 49 per ray). About 120 bytes are stored per hit; the sources can
-    be split over several calls with select. reverse: the particles run
+    rays (7: 49 per ray). About 120 bytes are stored per hit; if that is
+    too much, use ``shinku.kosen.parts.direct_light_in_parts``. reverse: the particles run
     against the direction of SAD's orbit (a ring written in the opposite
     direction to its beam; synrad3d's photon_direction = -1).
     wall: a ``Scene`` or a ``Wall``.
@@ -507,15 +507,20 @@ def direct_light(src: Sources, table: ElementTable, wall, current: float = 1.0,
     # process sources in groups of about `chunk` rays
     n_spread = 1 if beam is None else len(ww) if full else beam_rays
     cum = np.cumsum(n_sub * nx * np.where(particle | (beam is None), 1, n_spread))
-    if len(idx) and cum[-1] * HIT_BYTES > 8e9:
+    if len(idx) and _parts is None and cum[-1] * HIT_BYTES > 8e9:
         warnings.warn(f"{cum[-1] / 1e6:.0f} million rays need about {cum[-1] * HIT_BYTES / 1e9:.0f} GB "
-                      "of memory: for a long piece of a ring use method=\"montecarlo\", or a larger "
-                      "h_res, or a part of the ring at a time", stacklevel=2)
+                      "of memory: use direct_light_in_parts (shinku.kosen.parts), "
+                      "method=\"montecarlo\", a larger h_res, or a part of the ring at a time",
+                      stacklevel=2)
     groups = np.split(np.arange(len(idx)), np.searchsorted(cum, np.arange(chunk, cum[-1], chunk))) \
         if len(idx) else []
-    for k in groups:
-        if len(k) == 0:
-            continue
+    groups = [k for k in groups if len(k)]
+    for i_part, k in enumerate(groups):
+        if _parts is not None:
+            state = _parts.begin(i_part, len(groups))
+            if state is not None:
+                n_emitted, n_lines = state
+                continue
         # emission points along each slice
         ns = n_sub[k]
         rep = np.repeat(k, ns)
@@ -600,6 +605,11 @@ def direct_light(src: Sources, table: ElementTable, wall, current: float = 1.0,
                                    ecs[rp] * f1 / gabs[kr], np.ones(len(rp), dtype=bool))
                 lost_n += float(wn2[h2.object < 0].sum())
         n_lines += len(rep)
+        if _parts is not None:
+            part = _hits(out, lost_p, lost_n)
+            part.current = current
+            _parts.end(i_part, part, n_emitted, n_lines)
+            out, lost_p, lost_n, part = {k: [] for k in _FIELDS}, 0.0, 0.0, None
     out = _hits(out, lost_p, lost_n)
     out.current = current
     return out

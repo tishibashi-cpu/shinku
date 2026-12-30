@@ -132,8 +132,40 @@ of the lattice change the power on the beam pipe by less than 0.1 %, on a
 narrow step by 0.5 %, and on areas that get a few 1e-4 of the traced power by
 1 %. This takes about a fifth of the rays. For
 maps with small cells use more (`beam_rays=32`). About 120 bytes are stored per
-hit, and a warning comes before a calculation of more than 8 GB; if that is too much, split the sources over several calls with
-`select`.
+hit, and a warning comes before a calculation of more than 8 GB; the next section shows what to do then.
+
+## More rays than fit into the memory
+
+`direct_light_in_parts` traces the same rays as `direct_light`, but in parts of about 2 million. Each part goes to a
+function that you write, for example a histogram; the results are added up and the rays are forgotten:
+
+```python
+import numpy as np
+from shinku.kosen.heat import wall_load
+from shinku.kosen.parts import direct_light_in_parts
+
+edges = np.arange(0, 60.01, 0.01)
+
+def reduce(hits):
+    load = wall_load(hits, scene)
+    return {"profile": np.histogram(load.s, edges, weights=load.power)[0],      # added up
+            "mask": load[(load.s > 21.0) & (load.s < 21.5)]}                    # joined
+
+light = direct_light_in_parts(reduce, src, table, scene, current=1.0, beam=beam, h_res=5e-4,
+                              folder="light_parts", progress=lambda i, n: print(i, "of", n))
+light.value["profile"] / np.diff(edges)     # W/m
+light.value["mask"]                         # a WallLoad, for HeatModel.heat
+light.power, light.lost_power               # W, of all rays
+```
+
+- Arrays and numbers are added up, `WallLoad`s are joined. Give histograms fixed edges.
+- With `folder`, the results of every part are kept. After an interruption, the same call goes on with the part that was
+  not finished; when all are there, it gives the result almost at once. It refuses a folder made with other sources, another wall,
+  other options or another version of Shinku. The first part is always traced again to compare: a changed function is
+  refused when it gives something else there. Use a new folder when you change it.
+- With `Lattice.light` ([python.md](python.md)): `light.in_parts(reduce, folder="light_parts")` in place of `light.hits`.
+- Reflected light and `shinku run` need all rays at once. There, use a shorter piece of the ring, a larger `h_res`
+  (`spacing`), or `method="montecarlo"`.
 
 ## Monte Carlo
 

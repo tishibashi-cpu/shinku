@@ -23,6 +23,7 @@ from ..inputfile import InputError
 from ..result import Result, save
 from .direct import direct_light
 from .joints import scan_joints
+from .parts import direct_light_in_parts
 from .post import deposits, write_table
 from .reflect import reflect_light
 from .wall3d import Wall3D
@@ -96,6 +97,13 @@ class Light(Result):
         """The direct light on the whole scene, result of ``direct_light``."""
         return direct_light(self.sources, self.table, self.scene, self.current, self.select,
                             beam=self.beam, reverse=self.reverse, **self.options)
+
+    def in_parts(self, reduce, folder=None, progress=None):
+        """``direct_light_in_parts`` (``shinku.kosen.parts``) for this light: the direct light on the
+        whole scene without keeping the rays, when ``hits`` would need too much memory."""
+        return direct_light_in_parts(reduce, self.sources, self.table, self.scene, self.current,
+                                     folder=folder, progress=progress, select=self.select,
+                                     beam=self.beam, reverse=self.reverse, **self.options)
 
     @property
     def result(self):

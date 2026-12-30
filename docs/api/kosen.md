@@ -77,6 +77,13 @@
    :members:
 ```
 
+## parts
+
+```{eval-rst}
+.. automodule:: shinku.kosen.parts
+   :members:
+```
+
 ## light
 
 ```{eval-rst}

@@ -232,3 +232,13 @@ def test_warning_before_the_memory_is_full(monkeypatch):
                                                      h_res=0.1, n_number=4, upstream=0)
     with pytest.warns(UserWarning, match="montecarlo"):
         q.hits
+
+
+@sad
+def test_in_parts(ring):
+    """The same light without keeping the rays."""
+    light = ring.light(EX / "wall.wall3d", (18, 20), current=0.5, upstream=2, h_res=2e-2, chunk=50_000)
+    a = light.in_parts(lambda h: h.per_triangle(len(light.scene.parts[0][1]))[0])
+    b = light.hits.per_triangle(len(light.scene.parts[0][1]))[0]
+    assert a.parts > 1 and a.rays == len(light.hits)
+    np.testing.assert_allclose(a.value, b, rtol=1e-9, atol=1e-12 * b.max())
