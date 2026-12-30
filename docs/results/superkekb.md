@@ -173,45 +173,6 @@ The gauges in the fit, as readings of a gauge calibrated for nitrogen:
 
 The yields were fitted to these gauges, so the agreement is no independent test.
 
-## Gauges along the rings, measured and calculated
-
-The pressure at the gauges of both rings in the first half of 2026, per ampere of beam current. The calculation: direct light in the whole
-ring, then the pressure in one dimension along the beam pipe with its pumps, and the reading of a gauge behind its
-port. One number per ring, the yield, is fitted to the gauges. So the comparison tests how the pressure
-is distributed, not how high it is. The spread of the readings in time is not shown. The region within 30 m of the interaction point is left out.
-
-![Measured and calculated pressure at the gauges of both rings](img/superkekb_gauges.png)
-
-| | LER | HER |
-|---|---|---|
-| gauges compared | 277 | 99 |
-| calculated within a factor of 2 of the measured value | 82 % | 75 % |
-| the same if one value is taken for the whole ring | 66 % | 81 % |
-| correlation of the logarithms | 0.64 | 0.17 |
-| measured more than 5 times the calculated value | 9 | 3 |
-
-- **LER.** The calculation follows the higher pressure in the two sections with wigglers (around 750 and 2300 m) and the level
-  of the arcs. Single gauges are far off, most of them on the high side. The reasons have not been looked into one by one.
-- **HER.** The level is similar everywhere, and the calculation does not predict which gauges read high. It does no better than one value for the whole ring.
-  Most gauges of the HER read their lower limit and could not be compared.
-
-Median over the gauges of each section, LER, in 10⁻⁸ Pa/A:
-
-| Section | s from the interaction point | gauges | measured | calculated | within a factor of 2 |
-|---|---|---|---|---|---|
-| D01 | 35 to 242 m | 20 | 1.8 | 1.7 | 18 |
-| D12 | 258 to 438 m | 20 | 1.1 | 1.4 | 18 |
-| D11 | 503 to 745 m | 26 | 1.5 | 1.6 | 23 |
-| D10 | 764 to 1006 m | 25 | 1.6 | 1.6 | 22 |
-| D09 | 1013 to 1250 m | 26 | 1.3 | 1.3 | 24 |
-| D08 | 1258 to 1426 m | 18 | 1.0 | 1.4 | 15 |
-| D07 | 1525 to 1761 m | 23 | 2.6 | 1.4 | 15 |
-| D06 | 1768 to 2004 m | 25 | 1.6 | 1.3 | 15 |
-| D05 | 2011 to 2260 m | 24 | 1.6 | 1.5 | 17 |
-| D04 | 2272 to 2514 m | 25 | 1.6 | 1.5 | 22 |
-| D03 | 2521 to 2757 m | 23 | 1.7 | 1.4 | 18 |
-| D02 | 2764 to 2983 m | 22 | 1.9 | 1.4 | 20 |
-
 ## Where the gas costs beam in the LER
 
 Beam particles that scatter on the gas are lost at the collimators or at a narrow part of the beam pipe. Kagero
@@ -278,5 +239,5 @@ changes by a factor of 2.5 from place to place (correlation 0.98).
 In both, the cooling of the neighbouring bellows and the contact between the flanges are assumptions as well. These
 are a few places, not a test of the whole ring.
 
-The calculations of the last four sections use drawings, positions of pumps and settings that are not public, so their scripts are not among the
+The calculations of the last three sections use drawings, positions of pumps and settings that are not public, so their scripts are not among the
 examples.
