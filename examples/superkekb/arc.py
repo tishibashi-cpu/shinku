@@ -31,8 +31,8 @@ def main(out):
     p = b.pressure["CO"]
     print(f"pressure: mean {b.average()['CO']:.3g} Pa, highest {p.max():.3g} Pa")
     fig, ax = plt.subplots(2, 1, figsize=(9, 5.6), sharex=True, layout="constrained")
-    ax[0].stairs(n / 1e19, edges, color="#257de0")
-    ax[1].plot(b.s, p * 1e7, color="#257de0")
+    ax[0].stairs(n / 1e19, edges, color="#f47230")
+    ax[1].plot(b.s, p * 1e7, color="#f47230")
     for a in ax:
         mark_bends(a, r.table, (lo, hi), min_angle=0.01)
     style(ax[0], y="photons\n[10$^{19}$ /(s m)]", title="LER arc cell at 3.6 A (grey: bends)")

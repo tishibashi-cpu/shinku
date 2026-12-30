@@ -201,6 +201,30 @@ beam (assumed range 0.8 to 4.3). Within 18 m of the interaction point it is the 
 - The ranges come from the assumed ranges of the pressures and the aperture. The shares have not been checked by a measurement. Only
   scattering on the gas is counted, not the loss by scattering inside a bunch (Touschek).
 
+## Where the gas costs beam in the HER
+
+The same for the HER: 1.2 A, the collimators of March 2026. The gauges are taken times 1.2 (assumed range 0.6 to 2.6). Within 18 m of the
+interaction point the pressure is the calculation above. In the cavities no gauge was used: 3 × 10⁻⁷ Pa is assumed in the
+normal conducting ones and 1 × 10⁻⁷ Pa in the superconducting ones.
+
+![Loss by scattering on the gas along the HER, with the pressure and the vertical beta function](img/superkekb_loss_her.png)
+
+| Part of the HER | share of the length | mean pressure | share of the loss (95 % range) | the same, smoother walls |
+|---|---|---|---|---|
+| interaction region, within 18 m | 1 % | 3.2 × 10⁻⁷ Pa | 49 % (19 to 76) | 47 % (18 to 75) |
+| local chromaticity correction, 18 to 160 m on both sides | 9 % | 1.9 × 10⁻⁸ Pa | 13 % (5 to 22) | 14 % (5 to 23) |
+| Fuji straight section | 8 % | 5.3 × 10⁻⁸ Pa | 8 % (3 to 14) | 9 % (3 to 14) |
+| normal conducting cavities (Oho) | 1 % | 3 × 10⁻⁷ Pa (assumed) | 5 % (1 to 16) | 5 % (1 to 16) |
+| superconducting cavities (Nikko) | 2 % | 1 × 10⁻⁷ Pa (assumed) | 4 % (0 to 29) | 4 % (0 to 30) |
+| rest of the Oho and Nikko straight sections | 12 % | 1.9 × 10⁻⁸ Pa | 5 % | 5 % |
+| arcs and the rest | 67 % | 1.8 × 10⁻⁸ Pa | 15 % (6 to 25) | 16 % (6 to 26) |
+
+- The interaction region alone makes about half of the loss. No other place stands out as the nonlinear collimation
+  section does in the LER.
+- 183 of the 293 gauges read their lower limit, about 1 × 10⁻⁸ Pa, so the pressure in the arcs is more an upper limit. With
+  0.3 times the limit at those gauges (grey line), the interaction region makes 55 % (22 to 80) and the arcs 12 %.
+- The ranges have the same meaning as for the LER, and these shares have not been checked by a measurement either.
+
 ## Temperature of beam pipes, measured and calculated
 
 Two comparisons with thermometers on the outside of beam pipes, in the runs of the first half of 2026. The
