@@ -537,6 +537,7 @@ def cell_areas(scene, table, s_edges, angle_edges_deg) -> np.ndarray:
     """Area [m^2] of the wall in the cells of ``Deposits.unrolled``, from the
     corners of the cells (faces of steps are part of the cell around them)."""
     r = aperture(scene, table, np.asarray(s_edges, dtype=float) + 1e-9, angle_edges_deg)
+    r = np.where(np.isfinite(r), r, np.nan)  # a missing corner gives an undefined area
     a = np.radians(angle_edges_deg)
     p = np.stack([np.broadcast_to(np.asarray(s_edges)[:, None], r.shape),
                   r * np.cos(a), r * np.sin(a)], axis=2)

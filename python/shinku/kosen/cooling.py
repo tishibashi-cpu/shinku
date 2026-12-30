@@ -10,8 +10,10 @@ gets along a beam pipe, and which flow a measured temperature corresponds to.
     model.channel(water_film(...).h, ..., temperature=water.at(s))
 
 Lengths are in m, flows in L/min, pressures in Pa, temperatures in K above the
-inlet. The friction factor is 64 / Re below Re = 2300 and Haaland's formula (J.
-Fluids Eng. 105, 89 (1983)) above it. Loss coefficients of bends, fittings and
+inlet. The friction factor is 64 / Re up to Re = 2300 and Haaland's formula (J.
+Fluids Eng. 105, 89 (1983)) from Re = 4000. A linear blend between them
+approximates the uncertain transition region and keeps pressure drop continuous.
+Loss coefficients of bends, fittings and
 of the entrance and exit are an input, and usually the least known one: vary
 them.
 """
@@ -88,8 +90,10 @@ def pressure_drop(flow_lpm: float, pieces: Piece | Sequence[Piece], celsius: flo
         d = q.section.diameter
         v = flow_lpm * LPM / q.section.area
         re = DENSITY * v * d / viscosity(celsius)
-        f = 64 / re if re < 2300 else (
-            -1.8 * math.log10((q.roughness / d / 3.7) ** 1.11 + 6.9 / re)) ** -2
+        f = 64 / re
+        if re > 2300:
+            turbulent = (-1.8 * math.log10((q.roughness / d / 3.7) ** 1.11 + 6.9 / re)) ** -2
+            f += min(1.0, (re - 2300) / 1700) * (turbulent - f)
         total += 0.5 * DENSITY * v**2 * (f * q.length / d + q.loss)
     return total
 
@@ -107,7 +111,12 @@ def split_flow(total_lpm: float, branches: Sequence[Sequence[Piece]],
     high = max(pressure_drop(total_lpm, b, celsius) for b in branches)
     drop = _bisect(lambda p: sum(flow(b, p) for b in branches) - total_lpm, 0.0, high)
     q = np.array([flow(b, drop) for b in branches])
-    return q * total_lpm / q.sum(), drop
+    q *= total_lpm / q.sum()
+    for flow_lpm, branch in zip(q, branches):
+        actual = pressure_drop(flow_lpm, branch, celsius)
+        if not math.isclose(actual, drop, rel_tol=1e-8, abs_tol=1e-12):
+            raise ValueError(f"inconsistent branch pressure drop: {actual} vs {drop} Pa")
+    return q, drop
 
 
 def _bisect(f, lo, hi):

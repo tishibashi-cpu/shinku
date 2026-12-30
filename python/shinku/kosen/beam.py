@@ -25,6 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..sad.emittance import clean_emittances
 from ..sad.export import ElementTable
 from ..sad.runner import SadError, run_sad, select_line
 from .sources import Sources, solenoid_field
@@ -111,13 +112,13 @@ def beam_sigma(lattice: str, src: Sources, table: ElementTable, use: str | None 
     head = [float(v.replace("*^", "e")) for v in lines[0].split()[1:]]
     sad_em, sd = np.array(head[:3]), head[3]
     given = (None, None, None) if emittances is None else emittances
-    if any(e is None and not (np.isfinite(v) and v >= 0) for e, v in zip(given, sad_em)):
+    em = clean_emittances(sad_em)
+    if any(e is None and not (np.isfinite(v) and v >= 0) for e, v in zip(given, em)):
         raise SadError(f"no equilibrium beam: SAD's emittances are {sad_em}; is the ring "
                        "damped in all three modes (see the log of Emittance[])?")
     rows = np.array([[float(v.replace("*^", "e")) for v in ln.split()] for ln in lines[1:]])
     if rows.shape != (len(upos), 36):
         raise SadError(f"expected {len(upos)} matrices from SAD, got {rows.shape}")
-    em = sad_em.copy()
     if emittances is not None:
         for k, e in enumerate(emittances):
             if e is not None:

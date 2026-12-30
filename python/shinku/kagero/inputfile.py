@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from ..inputfile import EACH, NEED, InputError, _filled, _number, _pair, only, read_toml
 from .scatter import atoms
 
@@ -29,7 +31,7 @@ LISTS = {
 
 def _positive(row, names, where):
     for k in names:
-        if k in row and not (_number(row[k]) and row[k] > 0):
+        if k in row and not (_number(row[k]) and math.isfinite(row[k]) and row[k] > 0):
             raise InputError(f"{where}: {k} is a number above 0")
 
 
@@ -149,7 +151,8 @@ def _pressure(r, out):
     if "file" not in r:
         r.setdefault("gases", {"N2": 1.0})
         g = r["gases"]
-        if not isinstance(g, dict) or not g or not all(_number(v) and v >= 0 for v in g.values()) \
+        if not isinstance(g, dict) or not g or not all(_number(v) and math.isfinite(v) and v >= 0
+                                                     for v in g.values()) \
                 or sum(g.values()) <= 0:
             raise InputError(f"{where}: gases is a table of shares, like {{H2 = 0.7, CO = 0.3}}")
         for k in g:
@@ -159,11 +162,11 @@ def _pressure(r, out):
                 raise InputError(f"{where}: {e}") from None
     if "current" in r and "current" not in out["beam"]:
         raise InputError(f"{where}: current also needs [beam] current")
-    if not (_number(r["base"]) and r["base"] >= 0):
+    if not (_number(r["base"]) and math.isfinite(r["base"]) and r["base"] >= 0):
         raise InputError(f"{where}: base is a pressure [Pa]")
     _factor(r, "range", where)
     if "scan" in r and ("value" not in r or not isinstance(r["scan"], list) or not r["scan"]
-                        or not all(_number(v) and v > 0 for v in r["scan"])):
+                        or not all(_number(v) and math.isfinite(v) and v > 0 for v in r["scan"])):
         raise InputError(f"{where}: scan is a list of pressures and goes with value")
 
 

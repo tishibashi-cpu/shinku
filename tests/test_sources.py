@@ -203,7 +203,7 @@ def test_unstable_ring_is_refused():
     from shinku.sad.export import export_lattice
     lattice = (ROOT / "examples/test_ring/test_ring.sad").read_text()
     lattice = lattice.replace("QF =(L=0.4 K1= 0.36)", "QF =(L=0.4 K1= 3.6)")
-    with pytest.raises(SadError):
+    with pytest.raises(SadError, match="no stable closed orbit|closed orbit is not periodic"):
         export_lattice(lattice, use="RING")
 
 

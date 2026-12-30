@@ -117,7 +117,7 @@ def test_command(made, r, tmp_path, capsys):
 def logged(tmp_path_factory):
     """Two days at 0.5 A and one at 1 A; B rises within a day, C shows nothing."""
     folder = tmp_path_factory.mktemp("logged")
-    t = np.datetime64("2030-03-01T00:00", "s") + 60 * np.arange(3 * 1440)
+    t = np.datetime64("2030-03-01T00:00", "s") + np.timedelta64(60, "s") * np.arange(3 * 1440)
     day = np.arange(len(t)) // 1440
     current = np.where(day == 2, 1000.0, 500.0)
     p = {"A": 1e-8 * (1 + current / 500), "B": 1e-8 * (1 + np.arange(len(t)) % 1440 / 1440),

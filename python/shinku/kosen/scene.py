@@ -93,7 +93,7 @@ class HoleArray:
         to its centre (the holes are star-shaped about their centres)."""
         c, s = np.cos(theta), np.sin(theta)
         if self.shape == "circle":
-            r = np.full_like(theta, self.a)
+            r = np.full_like(theta, self.a, dtype=float)
         elif self.shape == "rectangle":
             with np.errstate(divide="ignore"):
                 r = np.minimum(self.a / np.abs(c), self.b / np.abs(s))

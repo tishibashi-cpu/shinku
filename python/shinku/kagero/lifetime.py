@@ -93,6 +93,8 @@ class Lifetime(Result):
                 self.local[i, self.gases.index(g)] = scatter.rate(self.ring.sigma(g), p,
                                                                   self.temperature)
         self.parts = self.local @ self.weight           # (entries, gases, processes)
+        if not np.isfinite(self.rate) or self.rate <= 0:
+            raise InputError("the gas loss rate must be finite and positive")
 
     @property
     def rate(self) -> float:

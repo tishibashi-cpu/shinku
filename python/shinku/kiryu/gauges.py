@@ -88,6 +88,8 @@ def readings(time, current, pressure: dict, limit=0.0, step=None) -> Readings:
     _, last = np.unique(k[::-1], return_index=True)        # the last one of a step counts
     last = len(k) - 1 - last
     n = k.max() + 1
+    if n < 2:
+        raise ValueError("at least two distinct time steps are needed after rounding")
     cur = np.full(n, np.nan)
     cur[k[last]] = np.asarray(current, dtype=float)[last]
     p = np.full((n, len(pressure)), np.nan, dtype=np.float32)

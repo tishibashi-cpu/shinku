@@ -67,8 +67,8 @@ def since_stop(r: Readings, hours=6.0, beam=0.05):
     on = np.nonzero(cur > beam)[0]
     if len(on) == 0:
         raise ValueError("no beam in these readings")
-    gap = np.diff(on, prepend=-10**9) * r.step / 60
-    first = np.nonzero(gap >= hours)[0]
+    off = np.diff(on) - 1  # number of intervening samples without beam
+    first = np.r_[0, 1 + np.flatnonzero((off > 0) & (off * r.step >= hours * 60))]
     dose = r.dose()
     out = np.full(len(cur), np.nan)
     out[on] = dose[on] - dose[on[first[np.searchsorted(first, np.arange(len(on)), "right") - 1]]]
@@ -102,7 +102,7 @@ def restarts(r: Readings, base=0.0, hours=6.0, factor=2.0, fraction=0.4, after=(
         if len(up):
             last = dose[i]
             j = np.nonzero(cur[:i] > 0.05)[0]
-            out.append(Restart(r.time[i], float((i - j[-1]) * r.step / 60),
+            out.append(Restart(r.time[i], float((i - j[-1] - 1) * r.step / 60),
                                [r.names[g] for g in up], *(q[up] for q in v)))
     return out
 

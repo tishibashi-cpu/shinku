@@ -9,7 +9,8 @@ change.
 Results are remembered per SAD binary (SHA-256 of `obj/<arch>/sad1.exe`) in
 `~/.cache/shinku/sadcheck.json`; rebuilding SAD triggers a new check. The exit
 code is 0 if all checks agree with theory, 1 if one does not, 2 if SAD could
-not be run.
+not be run or a check gave no answer (`unknown`). In that case `--fix` applies
+nothing, and `--json` writes `null` for the missing value.
 
 ## Checks
 

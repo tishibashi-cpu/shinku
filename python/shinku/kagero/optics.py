@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..sad.emittance import clean_emittances
 from ..sad.export import ElementTable, export_lattice, with_errors
 from ..sad.runner import SadError, run_sad, select_line
 
@@ -75,7 +76,10 @@ class Optics:
     def sizes(self, emittances) -> np.ndarray:
         """(n, 2): rms width and height of a beam with the emittances of the three modes [m], with
         dispersion and coupling [m]."""
-        return np.sqrt(self.inverse[:, [0, 2]]**2 @ np.repeat(np.asarray(emittances, float), 2))
+        em = clean_emittances(emittances)
+        if not np.isfinite(em).all() or np.any(em < 0):
+            raise ValueError("emittances must be finite and non-negative")
+        return np.sqrt(self.inverse[:, [0, 2]]**2 @ np.repeat(em, 2))
 
     def at(self, s) -> "Optics":
         """The same at other places: the nearest place that was calculated."""

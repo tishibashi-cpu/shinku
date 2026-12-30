@@ -14,6 +14,13 @@
    :members:
 ```
 
+## emittance
+
+```{eval-rst}
+.. automodule:: shinku.sad.emittance
+   :members:
+```
+
 ## errors
 
 ```{eval-rst}

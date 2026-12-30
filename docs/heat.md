@@ -185,3 +185,11 @@ within 1% with those of an earlier independent program for the same synrad3d
 photons. With the light computed by Kosen, the power on the gasket agrees with
 synrad3d within the statistics of the latter (a few percent) and with the
 analytic estimate, and the temperature within 4%.
+
+## Parallel cooling channels
+
+The Darcy friction factor in `shinku.kosen.cooling` uses 64/Re up to
+Re = 2300 and the Haaland correlation from Re = 4000. In between, the
+weight of the Haaland value increases linearly from zero to one. This
+engineering approximation keeps the pressure drop continuous. Check
+transitional-flow predictions against measurements for the channel in use.

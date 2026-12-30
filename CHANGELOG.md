@@ -3,6 +3,28 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
+## 0.1.3 (not released yet)
+
+Corrections that change results:
+
+- Kagero: `scan` of a pressure given with `current` and `base`. The values are pressures at the operating current; before,
+  the base pressure was scaled with the current too and the lifetimes of the scan did not match the lifetime of the report.
+- `cooling.pressure_drop` and `split_flow`: between Re = 2300 and 4000 the friction factor goes in a straight line from
+  laminar to turbulent. Before, it jumped at 2300, and parallel branches near it could get flows with different pressure drops.
+- `shinku-kiryu scrubbing`: a stop is as long as the samples without beam. Before, one sample too many was
+  counted, and with a limit of one sample every point was a restart.
+- Kiryu: a pump or source at the end of a ring is at its start.
+
+Input that gave wrong numbers or an unclear error:
+
+- Kagero refuses pressures that are negative, not finite or zero everywhere, with the file and line.
+- `fit_gauges` with `smooth` works without a circumference; gauge readings that fall into one time step are refused.
+- A damaged `light.npz` is calculated again, and an interrupted run no longer leaves half of one.
+- `shinku-sadcheck` ends with 2 if a check gave no answer (before: 0), and `--json` is valid JSON then.
+- `match_tunes` stops if SAD finds no closed orbit or unstable optics, and calculates the tunes it reached once more.
+- Emittances of a flat ring that SAD gives as zero with a rounding error below it are taken as zero.
+- Areas of the wall in `cell_areas` where a ray meets no wall, and round holes at angles given as integers.
+
 ## 0.1.2 (2026-12-28)
 
 - Several threads without OpenMP. The wheels for macOS brought an OpenMP library of their own, and with

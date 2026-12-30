@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -59,8 +60,13 @@ def check(args) -> int:
             cache.store(key, [r.to_dict() for r in results])
 
     if args.json:
-        print(json.dumps({"sad": str(gs), "fingerprint": key,
-                          "results": [r.to_dict() for r in results]}, indent=1))
+        rows = [r.to_dict() for r in results]
+        for row in rows:
+            for field in ("value", "expected_ok", "expected_bug"):
+                if not math.isfinite(row[field]):
+                    row[field] = None
+        print(json.dumps({"sad": str(gs), "fingerprint": key, "results": rows},
+                         indent=1, allow_nan=False))
     else:
         print(f"SAD: {gs}" + ("  (remembered result)" if cached is not None else ""))
         for r in results:
@@ -74,6 +80,10 @@ def check(args) -> int:
             for title, text in USAGE_NOTES:
                 print(f"  - {title}: {text}")
 
+    if any(r.status == Status.UNKNOWN for r in results):
+        if args.fix is not None:
+            print("shinku-sadcheck: a check could not be made; no patch was applied", file=sys.stderr)
+        return 2
     if args.fix is not None:
         src = Path(args.fix) if args.fix else cache.sad_root(gs)
         todo = [r for r in results if r.status in FOUND]

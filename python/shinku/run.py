@@ -11,6 +11,8 @@ import os
 import sys
 import time
 import warnings
+import zipfile
+import zlib
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -240,14 +242,39 @@ def _save_light(path, key, light):
             a = getattr(q, c)
             cols[f"{name}_{c}"] = a if a.dtype.kind == "f" else a.astype(np.int32)
         cols[f"{name}_n"] = np.array(q.n_photons)
-    np.savez(path, key=np.array(key), **cols)
+    path = Path(path)
+    # open() and not tempfile, whose files nobody else can read
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        with open(tmp, "wb") as f:
+            np.savez(f, key=np.array(key), **cols)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+_CACHE_ERRORS = (OSError, KeyError, ValueError, EOFError, TypeError, OverflowError,
+                 zipfile.BadZipFile, zlib.error)
+
+
+def _cached_columns(z, name):
+    cols = {c: z[f"{name}_{c}"] for c in COLUMNS}
+    if any(a.ndim != 1 or a.shape != cols["s"].shape or a.dtype.kind not in "fiu"
+           for a in cols.values()):
+        raise ValueError("inconsistent light columns")
+    return cols
 
 
 def _saved(path, key):
     try:
         with np.load(path, allow_pickle=False) as z:
-            return str(z["key"]) == key
-    except (OSError, KeyError, ValueError):
+            if str(z["key"]) != key:
+                return False
+            for name in ("absorbed", "direct", "arriving"):
+                int(z[f"{name}_n"])
+                _cached_columns(z, name)
+            return True
+    except _CACHE_ERRORS:
         return False
 
 
@@ -259,9 +286,12 @@ def _load_light(path, key, r):
                 return None
             return tuple(Deposits(point=None, n_photons=int(z[f"{n}_n"]), sources=r.sources,
                                   table=r.table, e_min=r.input["light"]["e_min"],
-                                  **{c: z[f"{n}_{c}"] for c in COLUMNS})
+                                  **_cached_columns(z, n))
                          for n in ("absorbed", "direct", "arriving"))
-    except (OSError, KeyError, ValueError):
+    except FileNotFoundError:
+        return None
+    except _CACHE_ERRORS as exc:
+        warnings.warn(f"cannot read light cache {path}: {exc}; recalculating", stacklevel=2)
         return None
 
 

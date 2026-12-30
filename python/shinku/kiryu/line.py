@@ -35,6 +35,8 @@ class Line:
         if np.ndim(s) == 0:
             if not self.edges[0] <= s <= self.edges[-1]:
                 raise ValueError("outside the line")
+            if self.ring and s == self.edges[-1]:
+                s = self.edges[0]
             out = np.zeros(len(self.s))
             out[min(np.searchsorted(self.edges, s, side="right") - 1, len(out) - 1)] = value
             return out

@@ -43,8 +43,9 @@ class GaugeFit:
             k = np.arange(len(y))
             return np.exp([_around(s[i:i + 1], self.s[k != i], y[k != i], self.circumference)[0]
                            for i in k])
-        d = np.abs((np.asarray(s)[:, None] - self.s + self.circumference / 2) % self.circumference
-                   - self.circumference / 2)
+        d = np.atleast_1d(s)[:, None] - self.s
+        if np.isfinite(self.circumference):
+            d = (d + self.circumference / 2) % self.circumference - self.circumference / 2
         if leave:
             np.fill_diagonal(d, np.inf)
         d = 0.5 * (d / self.smooth) ** 2
@@ -82,10 +83,14 @@ def fit_gauges(rows, calculated, lowest=0.0, smooth=0.0, circumference=np.inf, c
             "at the lower limit": [g for g in m if g in c and 0 < m[g] <= lowest],
             "calculated as 0": [g for g in m if g in c and m[g] > lowest and not c[g] > 0]}
     out = {g for v in left.values() for g in v}
-    use = sorted((g for g in m if g not in out), key=lambda g: at[g] % circumference)
+    if not circumference > 0:
+        raise InputError("circumference must be positive")
+    if np.isfinite(circumference):
+        at = {g: s % circumference for g, s in at.items()}
+    use = sorted((g for g in m if g not in out), key=at.get)
     if not use:
         raise InputError(f"{path}: no gauge can be compared with {other}")
-    return GaugeFit(use, np.array([at[g] % circumference for g in use]),
+    return GaugeFit(use, np.array([at[g] for g in use]),
                     np.array([m[g] for g in use]), np.array([c[g] for g in use]), smooth,
                     circumference, {a: v for a, v in left.items() if v})
 
@@ -131,9 +136,19 @@ def _read(path):
     return rows
 
 
-def _column(rows, name, path):
+def _column(rows, name, path, *, pressure=False):
     try:
-        return np.array([float(r[name]) for r in rows])
+        data = np.array([float(r[name]) for r in rows])
+        if pressure or name == "s_m":
+            bad = ~np.isfinite(data)
+            if pressure:
+                bad |= data < 0
+            if bad.any():
+                i = np.flatnonzero(bad)[0]
+                raise InputError(f"{path}: invalid {name} at data row {i+1}: {data[i]}")
+        return data
+    except InputError:
+        raise
     except KeyError:
         raise InputError(f"{path}: no column {name}") from None
     except (TypeError, ValueError):
@@ -142,6 +157,9 @@ def _column(rows, name, path):
 
 def _around(s, at, y, circumference):
     """Linear interpolation on a closed ring."""
+    if np.isinf(circumference):
+        k = np.argsort(at, kind="stable")
+        return np.interp(s, at[k], y[k])
     at = at % circumference
     k = np.argsort(at, kind="stable")
     return np.interp(s, at[k], y[k], period=circumference)
@@ -192,7 +210,7 @@ def entry(r, s, circumference, folder=".", current=None) -> Entry:
                     atoms(k[2:-3])
                 except ValueError:      # p_total_Pa and the like
                     continue
-                y = _column(rows, k, path)
+                y = _column(rows, k, path, pressure=True)
                 gases[k[2:-3]] = _around(s, at, y, circumference) if "period" not in r else \
                     _repeated(s, at, y, r["period"])
         if not gases:
@@ -246,7 +264,11 @@ def entry(r, s, circumference, folder=".", current=None) -> Entry:
     # the base pressure stays when the current changes
     base = np.minimum(r["base"], total) / np.where(total > 0, total, 1)
     gases = {g: np.where(mask, f * p * (base + (1 - base) * scale), 0.0) for g, p in gases.items()}
-    value = f * r["value"] * scale if "value" in r else None
+    # Scan values are absolute pressures at the operating current.
+    value = None
+    if "value" in r:
+        fixed = min(r["base"], r["value"])
+        value = f * (fixed + (r["value"] - fixed) * scale)
     return Entry(r["name"], mask, gases, r.get("range"), r.get("scan", []), value, fit, logged)
 
 
@@ -261,4 +283,6 @@ def combine(entries) -> list:
                          e.range, e.scan, e.value, e.fit, e.logged))
     if free.any():
         raise InputError("no [[pressure]] covers the whole ring; put one without s first")
+    if not any(np.any(e.total() > 0) for e in out):
+        raise InputError("total gas pressure is zero everywhere")
     return out[::-1]

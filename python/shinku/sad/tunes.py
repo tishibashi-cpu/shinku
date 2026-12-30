@@ -51,6 +51,12 @@ def match_tunes(lattice: str, line, elements, nux: float, nuy: float, keep=None,
             for i, k in enumerate(values))
         r = run_sad(f'{head}\nCELL; $FORM="S17.15";\n{body}abort;\n',
                     sad, timeout)
+        # Failed closed orbits can produce finite zero tunes and a zero exit status.
+        # SAD writes "Horizontal", "Vertical" or "Horizontal/Vertical Unstable."
+        problem = next((line.strip() for line in r.log.splitlines()
+                        if "Unstable" in line or "losed orbit not found" in line), None)
+        if problem or r.returncode:
+            raise SadError(f"invalid tune response: {problem or r.log[-500:]}")
         try:
             v = np.array([[float(r.values[f"r{i}x{j}"][0]) for j in range(len(ask))]
                           for i in range(len(values))])
@@ -82,6 +88,11 @@ def match_tunes(lattice: str, line, elements, nux: float, nuy: float, keep=None,
         if step == steps:
             raise SadError(f"tunes not reached: {a[0][:2]} instead of {nux}, {nuy}")
         k = k - np.linalg.lstsq(((a[1:] - a[0]) / scale / h).T, left, rcond=1e-10)[0]
+    # Re-evaluate the accepted strengths without the finite-difference trials.
+    verified = optics([k])[0]
+    left = (verified - goal) / scale
+    if not np.isfinite(left).all() or np.abs(left).max() >= tolerance:
+        raise SadError(f"independent tune verification failed: {verified} instead of {goal}")
     text = "".join(f'LINE["K1","{n}"]={v:.17g};\n' for n, v in zip(names, k)) + "CALC;\n"
-    return Tunes(text, dict(zip(names, k)), dict(zip(names, k - k0)), tuple(a[0][:2]),
+    return Tunes(text, dict(zip(names, k)), dict(zip(names, k - k0)), tuple(verified[:2]),
                  float(np.abs(left).max() / tolerance))

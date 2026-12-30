@@ -65,7 +65,7 @@ All lengths in m, pressures in Pa, times in s, x and y in the coordinates of the
 | | `factor` | 1 | multiplies the pressure |
 | | `current`, `base` | | the pressure holds at this current; `base` is the part without beam, before `factor` |
 | | `range` | | 95 % range of a factor on the pressure |
-| | `scan` | | other values to try (with `value`) |
+| | `scan` | | absolute pressures [Pa] at operating current, after scaling (with `value`) |
 | `[[section]]` | `name`, `s` | the entries | parts of the ring for the breakdown |
 | `[output]` | `folder`, `figures`, `samples`, `seed`, `temperature` | | gas temperature 293.15 K |
 
