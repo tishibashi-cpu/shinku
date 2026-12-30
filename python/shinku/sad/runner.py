@@ -8,11 +8,15 @@ are lost: print long lists one value at a time.
 
 from __future__ import annotations
 
+import gzip
+import hashlib
+import json
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -23,11 +27,13 @@ class SadError(RuntimeError):
 
 @dataclass
 class SadResult:
-    """What ``run_sad`` gives: the values that a script printed as ``Print["RES key ", x]``, by key."""
+    """What ``run_sad`` gives: the values that a script printed as ``Print["RES key ", x]``, by key;
+    the text of the files it wrote, by name; the output of SAD."""
 
     values: dict[str, list[str]] = field(default_factory=dict)
     log: str = ""
     returncode: int = 0
+    files: dict[str, str] = field(default_factory=dict)
 
     def float(self, key: str, index: int = 0) -> float:
         """One value of a key as a number."""
@@ -83,10 +89,49 @@ def select_line(lattice: str, line: str | None = None) -> str:
     return f"{lattice}\nFFS USE={line};\n"
 
 
-def run_sad(script: str, sad: str | os.PathLike | None = None,
-            timeout: float = 600, workdir: str | os.PathLike | None = None) -> SadResult:
-    """Run SAD on the text of a script (lattice and commands in one file)."""
-    exe = find_sad(sad)
+def _saved_path(script: str) -> Path | None:
+    """The file of the saved answer to a script, in the folder ``$SHINKU_SAD_SAVED``."""
+    folder = os.environ.get("SHINKU_SAD_SAVED")
+    if not folder:
+        return None
+    asked = re.sub(r"(?m)^NPARA=\d+;$", "", script)      # processes: they do not change the answer
+    return Path(folder).expanduser() / (hashlib.sha256(asked.encode()).hexdigest()[:32] + ".json.gz")
+
+
+def _load(path: Path) -> SadResult:
+    try:
+        d = json.loads(gzip.decompress(path.read_bytes()))
+        return SadResult(d["values"], d["log"], d["returncode"], d["files"])
+    except (OSError, EOFError, ValueError, KeyError) as exc:
+        raise SadError(f"damaged answer of SAD, delete it: {path}") from exc
+
+
+def _save(path: Path, script: str, res: SadResult):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps({"script": script, "values": res.values, "log": res.log,
+                       "returncode": res.returncode, "files": res.files})
+    part = path.with_name(f"{path.name}.{uuid.uuid4().hex}.part")
+    part.write_bytes(gzip.compress(text.encode(), mtime=0))
+    os.replace(part, path)              # complete or not there, also with several at once
+
+
+def run_sad(script: str, sad: str | os.PathLike | None = None, timeout: float = 600,
+            workdir: str | os.PathLike | None = None, files=(), saved: bool = True) -> SadResult:
+    """Run SAD on the text of a script (lattice and commands in one file).
+
+    files: names of files that the script writes into the folder where it runs; their text comes
+    back in ``SadResult.files``, without those that SAD did not write.
+    saved: with the environment variable ``SHINKU_SAD_SAVED`` = a folder, the answer of SAD is kept
+    there, and the same script later gets it from there without SAD. Not with ``workdir``."""
+    store = _saved_path(script) if saved and workdir is None else None
+    if store and store.is_file():
+        return _load(store)
+    try:
+        exe = find_sad(sad)
+    except SadError as exc:
+        if store:
+            raise SadError(f"{exc}; and no saved answer to this in {store.parent}") from None
+        raise
     with tempfile.TemporaryDirectory(prefix="shinku_sad_") as tmp:
         cwd = Path(workdir) if workdir else Path(tmp)
         path = Path(tmp) / "run.sad"
@@ -97,10 +142,14 @@ def run_sad(script: str, sad: str | os.PathLike | None = None,
                                   timeout=timeout)
         except subprocess.TimeoutExpired as exc:
             raise SadError(f"SAD timed out after {timeout} s") from exc
+        written = {n: (cwd / n).read_text(errors="replace") for n in files if (cwd / n).is_file()}
     log = proc.stdout + proc.stderr
     values: dict[str, list[str]] = {}
     for line in log.splitlines():
         parts = line.split()
         if len(parts) >= 3 and parts[0] == "RES":
             values[parts[1]] = parts[2:]
-    return SadResult(values=values, log=log, returncode=proc.returncode)
+    res = SadResult(values, log, proc.returncode, written)
+    if store and not proc.returncode and len(written) == len(tuple(files)):
+        _save(store, script, res)
+    return res

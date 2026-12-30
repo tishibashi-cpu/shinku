@@ -81,7 +81,7 @@ run["NY",{TPHREC_PY0}];
 end;
 STOP;
 """
-    res = run_sad(script, sad=sad, timeout=300)
+    res = run_sad(script, sad=sad, timeout=300, saved=False)
     nphot = res.float("NY", 0)
     ratio = abs(res.float("NY", 1) - res.float("N0", 1)) / TPHREC_PY0
     status = classify(ratio, 1.0, 2.0, 0.1) if nphot > 100 else Status.UNKNOWN
@@ -108,7 +108,7 @@ Print["RES U0 ",EnergyLossU0/.emi];
 end;
 STOP;
 """
-    return run_sad(script, sad=sad, timeout=300).float("U0")
+    return run_sad(script, sad=sad, timeout=300, saved=False).float("U0")
 
 
 def check_tbende_exit_ramp(sad=None) -> CheckResult:

@@ -12,7 +12,6 @@ import argparse
 import csv
 import math
 import sys
-import tempfile
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -65,12 +64,11 @@ class Linear:
 def linear_optics(lattice: str, line=None, setup="", sad=None, timeout: float = 600) -> Linear:
     """One run of SAD: emittances with radiation, tunes and optics without. The lattice must select
     the line itself when ``line`` is not given."""
-    with tempfile.TemporaryDirectory(prefix="shinku_errors_") as tmp:
-        out = Path(tmp) / "optics.dat"
-        head = select_line(lattice, line) + with_errors(setup)
-        res = run_sad(_SCRIPT.format(setup=head, out=out), sad, timeout)
-        rows = [[float(v.replace("*^", "e")) for v in q.split()]
-                for q in out.read_text().splitlines()] if out.exists() else []
+    out = "optics.dat"
+    head = select_line(lattice, line) + with_errors(setup)
+    res = run_sad(_SCRIPT.format(setup=head, out=out), sad, timeout, files=[out])
+    rows = [[float(v.replace("*^", "e")) for v in q.split()]
+            for q in res.files.get(out, "").splitlines()]
     if len(rows) < 3 or not all(np.all(np.isfinite(q)) for q in rows):
         raise SadError("SAD found no stable optics\n" + res.log[-2000:])
     return Linear(np.array(rows[0]), np.array(rows[1]), np.array(rows[2:]))

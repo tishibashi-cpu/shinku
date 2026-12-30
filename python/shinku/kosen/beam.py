@@ -19,9 +19,7 @@ solenoid region SAD's px, py are canonical; see ``sources._slopes``).
 
 from __future__ import annotations
 
-import tempfile
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
 
@@ -102,13 +100,12 @@ def beam_sigma(lattice: str, src: Sources, table: ElementTable, use: str | None 
     chunks = [upos[k:k + 2000] for k in range(0, len(upos), 2000)]
     plist = "pos=Join[" + ",".join("{" + _sad_numbers(c) + "}" for c in chunks) + "];" \
         if chunks else "pos={};"
-    with tempfile.TemporaryDirectory(prefix="shinku_beam_") as tmp:
-        out = Path(tmp) / "beam.dat"
-        script = _SCRIPT.format(setup=setup, out=out, positions=plist)
-        res = run_sad(script, sad=sad, timeout=timeout)
-        if not out.exists():
-            raise SadError("SAD did not write the normal coordinates\n" + res.log[-3000:])
-        lines = out.read_text().splitlines()
+    out = "beam.dat"
+    res = run_sad(_SCRIPT.format(setup=setup, out=out, positions=plist), sad=sad, timeout=timeout,
+                  files=[out])
+    if out not in res.files:
+        raise SadError("SAD did not write the normal coordinates\n" + res.log[-3000:])
+    lines = res.files[out].splitlines()
     head = [float(v.replace("*^", "e")) for v in lines[0].split()[1:]]
     sad_em, sd = np.array(head[:3]), head[3]
     given = (None, None, None) if emittances is None else emittances

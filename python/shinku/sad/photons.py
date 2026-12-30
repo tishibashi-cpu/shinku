@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import tempfile
-from pathlib import Path
-
 import numpy as np
 
 from .runner import SadError, run_sad, select_line
@@ -37,14 +34,13 @@ def photon_list(lattice: str, use: str | None = None, particles: int = 100,
     coordinates, n the unit direction)."""
     setup = select_line(lattice, use)
     setup += "CELL; RAD; RADCOD; CALC6D; CALC;\n"
-    with tempfile.TemporaryDirectory(prefix="shinku_photons_") as tmp:
-        out = Path(tmp) / "photons.dat"
-        res = run_sad(_SCRIPT.format(setup=setup, n=particles, out=out), sad=sad,
-                      timeout=timeout)
-        if not out.exists():
-            raise SadError("SAD did not write the photon list\n" + res.log[-3000:])
-        rows = [[float(v.replace("*^", "e")) for v in line.split()]
-                for line in out.read_text().splitlines() if line.strip()]
+    out = "photons.dat"
+    res = run_sad(_SCRIPT.format(setup=setup, n=particles, out=out), sad=sad, timeout=timeout,
+                  files=[out])
+    if out not in res.files:
+        raise SadError("SAD did not write the photon list\n" + res.log[-3000:])
+    rows = [[float(v.replace("*^", "e")) for v in line.split()]
+            for line in res.files[out].splitlines() if line.strip()]
     data = np.array(rows).reshape(-1, len(COLUMNS))
     out = {k: data[:, j] for j, k in enumerate(COLUMNS)}
     out["element"] = out["element"].astype(int) - 1   # 0-based, as ElementTable rows

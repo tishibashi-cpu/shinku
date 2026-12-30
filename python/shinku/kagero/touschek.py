@@ -17,9 +17,7 @@ from __future__ import annotations
 
 import os
 import re
-import tempfile
 from dataclasses import dataclass, replace
-from pathlib import Path
 
 import numpy as np
 
@@ -304,15 +302,14 @@ class Tracking:
         start = rows + 1 + np.searchsorted(cut, rows, side="right")
         put = "\n".join("shnkR=Append[shnkR,shnkG[%d,{%s}]];" % (k, ",\n".join(
             "{" + _list(c) + "}" for c in q.T)) for k, q in zip(start, offsets))
-        with tempfile.TemporaryDirectory(prefix="shinku_track_") as tmp:
-            out = Path(tmp) / "flags.dat"
-            res = run_sad(head + _TRACK.format(
-                at=_list(cut + 1), names=_list(names), setup=with_errors(self.setup), out=out,
-                particles=put,
-                cod="RADCOD;" if self.radiation else "NORADCOD;", starts=_list(start),
-                workers=self.workers or os.cpu_count() or 1, turns=int(self.turns)),
-                sad=self.sad, timeout=self.timeout)
-            got = out.read_text().split() if out.exists() else []
+        out = "flags.dat"
+        res = run_sad(head + _TRACK.format(
+            at=_list(cut + 1), names=_list(names), setup=with_errors(self.setup), out=out,
+            particles=put,
+            cod="RADCOD;" if self.radiation else "NORADCOD;", starts=_list(start),
+            workers=self.workers or os.cpu_count() or 1, turns=int(self.turns)),
+            sad=self.sad, timeout=self.timeout, files=[out])
+        got = res.files.get(out, "").split()
         n = 1 + 4 * len(rows)
         if len(got) != n + offsets.shape[0] * offsets.shape[1]:
             raise SadError("SAD did not finish the tracking\n" + res.log[-3000:])

@@ -8,9 +8,7 @@ the last row is the end of the line.
 
 from __future__ import annotations
 
-import tempfile
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import numpy as np
 
@@ -127,14 +125,13 @@ def export_lattice(lattice: str, use: str | None = None, radiation: bool = True,
     """
     setup = select_line(lattice, use) + with_errors(setup)
     setup += "CELL; RAD; RADCOD; CALC6D; CALC;\n" if radiation else "CELL; CALC;\n"
-    with tempfile.TemporaryDirectory(prefix="shinku_export_") as tmp:
-        out = Path(tmp) / "elements.dat"
-        script = _SCRIPT.format(setup=setup, out=out, ekeys=_sad_list(ELEMENT_KEYS),
-                                okeys=_sad_list(ORBIT_KEYS), gkeys=_sad_list(GEOMETRY_KEYS))
-        res = run_sad(script, sad=sad, timeout=timeout)
-        if not out.exists():
-            raise SadError("SAD did not write the element table\n" + res.log[-3000:])
-        table = parse_table(out.read_text())
+    out = "elements.dat"
+    script = _SCRIPT.format(setup=setup, out=out, ekeys=_sad_list(ELEMENT_KEYS),
+                            okeys=_sad_list(ORBIT_KEYS), gkeys=_sad_list(GEOMETRY_KEYS))
+    res = run_sad(script, sad=sad, timeout=timeout, files=[out])
+    if out not in res.files:
+        raise SadError("SAD did not write the element table\n" + res.log[-3000:])
+    table = parse_table(res.files[out])
     if table.type[-1] != "END":
         raise SadError("SAD stopped before the end of the element table\n" + res.log[-3000:])
     problems = [line.strip() for line in res.log.splitlines()

@@ -10,9 +10,7 @@ assumes that they are. Without coupling, A_2^2 = y^2 / beta_y on the crest of th
 
 from __future__ import annotations
 
-import tempfile
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import numpy as np
 
@@ -143,13 +141,12 @@ def ring_optics(lattice: str, use: str | None = None, radiation: bool = True, st
     moves = "\n".join(f'WriteString[f,"M",StringJoin@@((" "//ToString[#,CForm])&/@'
                       f"Flatten[TransferMatrix[{_position(table, a):.15g},"
                       f'{_position(table, b):.15g}]]),"\\n"];' for a, b in pairs)
-    with tempfile.TemporaryDirectory(prefix="shinku_optics_") as tmp:
-        out = Path(tmp) / "optics.dat"
-        res = run_sad(_SCRIPT.format(setup=setup, out=out, positions=text, transfer=moves),
-                      sad=sad, timeout=timeout)
-        if not out.exists():
-            raise SadError("SAD did not write the optics\n" + res.log[-3000:])
-        lines = [ln.split() for ln in out.read_text().splitlines()]
+    out = "optics.dat"
+    res = run_sad(_SCRIPT.format(setup=setup, out=out, positions=text, transfer=moves),
+                  sad=sad, timeout=timeout, files=[out])
+    if out not in res.files:
+        raise SadError("SAD did not write the optics\n" + res.log[-3000:])
+    lines = [ln.split() for ln in res.files[out].splitlines()]
     if len(lines) != 1 + len(pairs) + len(s):
         raise SadError("SAD stopped before the end of the optics\n" + res.log[-3000:])
     ring = {}

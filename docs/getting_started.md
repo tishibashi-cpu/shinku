@@ -101,6 +101,29 @@ For the beam lifetime of an invented ring:
 shinku-kagero examples/lifetime/ring.toml -o lifetime_out
 ```
 
+## Again without SAD: saved answers
+
+Shinku asks SAD for the closed orbit, the optics, the size of the beam, tracked particles, and tunes. With
+
+```bash
+export SHINKU_SAD_SAVED=/path/to/a/folder
+```
+
+every answer is kept in this folder, and the same question later gets it from there. A calculation that ran once then
+runs again without SAD, also on another computer that has a copy of the folder. This holds for all commands and for Python.
+Light and pressure of the same lattice then also need no SAD with another wall, current, emittance, surface or pump, because they do
+not change what Shinku asks.
+
+- A new question needs SAD: another lattice (a changed comment is enough), other magnet errors, `radiation`, `step` or
+  `bend_ramps`; for the lifetime also other places of wall sections or collimators, and for tracking another
+  aperture or bunch. Without SAD, the error message says that the folder has no answer.
+- Another version of Shinku may ask differently. For calculations that must run again in some years, keep
+  the version of Shinku together with the folder.
+- After changing to another build of SAD, use a new folder: a saved answer is used even if this SAD would
+  give another one. Failed runs are not saved. `shinku-sadcheck` always runs SAD.
+- Each file (JSON, compressed with gzip) holds the complete script with the lattice, what SAD printed, and the files it wrote. Treat the folder
+  as confidential if the lattice is.
+
 ## In Python
 
 ```python

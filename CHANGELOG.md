@@ -5,6 +5,7 @@ second number.
 
 ## 0.1.4 (not released yet)
 
+- `SHINKU_SAD_SAVED` = a folder: the answers of SAD are kept there, and the same calculation later runs without SAD.
 - Documentation: pressure around the interaction point of SuperKEKB,
   and where scattering on the gas costs beam in both rings; formulas as mathematics.
 
