@@ -14,7 +14,7 @@ import shinku
 from shinku.kosen.plots import new_axes, plot_profile
 
 here = Path(__file__).parent
-# the HER first: the first curve is blue, the second orange; at SuperKEKB the HER is blue, the LER reddish
+# the HER first: the first curve is blue, the second orange (at SuperKEKB: HER blue, LER reddish)
 RINGS = {"HER (electrons)": ("sher_5781_60_1", "ASCE", "-s"),
          "LER (positrons)": ("sler_1802_60_1", "ASC", "+s")}
 SIZE = {"emit_y": 4e-11}                    # [m], about 1 % of the horizontal emittance

@@ -76,8 +76,19 @@ heat load (`examples/heat/beam_pipe.py`), and `shinku run FILE --check`.
 ## With SAD: from a lattice to the pressure
 
 SAD is needed for everything that starts from a lattice: the light, `shinku run`, `shinku-kagero`,
-`shinku-errors` and `shinku-joints`. Build it from its
-[repository](https://github.com/KatsOide/SAD), then say where it is:
+`shinku-errors` and `shinku-joints`. Its home is [KatsOide/SAD](https://github.com/KatsOide/SAD). The version that
+Shinku 0.1.3 was tested with is in a fork by the author of Shinku, under the tag
+[shinku-0.1.3](https://github.com/tishibashi-cpu/SAD/releases/tag/shinku-0.1.3):
+
+```bash
+git clone --branch shinku-0.1.3 https://github.com/tishibashi-cpu/SAD.git
+```
+
+It is SAD of February 2026 with a few corrections, among them those for the two cases of `shinku-sadcheck` (the authors of SAD
+have not confirmed the one for `tbende_exit_ramp`; see [sadcheck.md](sadcheck.md)).
+The author of Shinku may not be able to answer questions about SAD itself.
+
+Build SAD as its `README.md` and `INSTALL` describe, then say where it is:
 
 ```bash
 export SHINKU_SAD=/path/to/SAD/bin/gs
