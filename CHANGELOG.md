@@ -3,7 +3,7 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
-## 0.2.1 (not released yet)
+## 0.2.1 (2026-12-31)
 
 - SuperKEKB examples with measurements: gauges next to replaced chambers against `forecast`
   (`conditioning.py`), and partial pressures with `reconstruct` (`rga.py`).

@@ -301,8 +301,11 @@ the fit, not what changes later.
   for the yields of copper.
 - At D02_L17 and D05_L23 the old walls were not clean before either, and the model keeps them as they were. Both fell below that
   level in 2026. A fitted α near 2 is no property of the surface but a sign that this model does not fit there.
-- At seven gauges the readings are 20 to 40 % below the forecast right after the winter stop. The model knows
-  only the dose. What happens without beam, such as pumping, or getters activated anew, is not in it; which of these it was has not been checked.
+- At seven gauges (all but D01_L15) the readings are 20 to 40 % below the forecast right after the winter stop, during which
+  all getters of the ring were activated anew. The model knows only the dose, not this gain in pumping speed. Between the last six days of
+  2025c and five days at 1.4 A in February the readings per ampere of the five gauges with α from 0.5 to 0.7 fell to 0.52 to 0.66
+  times; the dose alone would give 0.8. Fresh getters fit this. Whether they are the only reason has not been shown.
+  D01_L15 reads close to its lower limit and could not show such a step.
 - One yield stands for all gases, and the gauges at 10⁻⁸ Pa (D03_L04 and D01 before the shutdown) are at their lower limit:
   the walls there may have been cleaner than assumed.
 
