@@ -1,0 +1,270 @@
+---
+myst:
+  html_meta:
+    description: "Studies with Shinku: gas loads from vacuum gauges, placement of pumps and gauges, ion-induced pressure instability, conditioning, magnet errors, importance sampling, temperature diagnostics."
+---
+
+# Studies
+
+The other pages of the guide go from a machine to its light, pressure and lifetime. The functions here
+ask the questions around that: what do the gauges really say, where would a pump help most, what
+happens after chambers were replaced, how much does a result change with the errors of the magnets?
+
+| Question | Function | Example |
+|---|---|---|
+| Which gas loads and pumping speeds explain the readings, and which cannot be told apart? | `reconstruct` | `gauges.py` |
+| Where to put the next gauges? | `select_gauges` | `gauges.py` |
+| Where to add pumping speed? | `sensitivity`, `allocate` | `gauges.py` |
+| How does the pressure develop when chambers are replaced? | `forecast` | `history.py` |
+| At which current do ions or a warm wall let the pressure run away? | `critical_current`, `equilibrium` | `feedback.py` |
+| How often is a limit passed, over many sets of magnet errors? | `ensemble`, `risk` | `magnet_errors.py` |
+| Water, light or a sensor: what changed a temperature? | `diagnose` | `temperatures.py` |
+| Less noise where little reflected light arrives | `importance_from` | `importance.py` |
+
+```bash
+python3 examples/research/gauges.py out         # also feedback.py, temperatures.py: no SAD
+SHINKU_SAD=/path/to/SAD/bin/gs python3 examples/research/history.py out
+```
+
+All examples are in [`examples/research`](https://github.com/tishibashi-cpu/shinku/tree/main/examples/research)
+and use invented machines; numbers and figures below are theirs. The functions are called from Python only and
+are new: their arguments may still change. They have been tested against known solutions and artificial data, **not yet
+against a real machine**.
+
+The pressure is that of a `Line` (`shinku.kiryu.line`), one dimension along the ring, one gas at a time:
+
+$$
+A\, p = q , \qquad A = \text{(flow between the cells)} + \mathrm{diag}(S)
+$$
+
+with the gas load $q$ [Pa m³/s] and the pumping speed $S$ [m³/s] of every cell. `line.matrix()` gives $A$.
+
+## What the gauges determine
+
+`reconstruct` looks for factors $x \ge 0$ on assumed gas loads $Q$ and speeds $P$ such that
+
+$$
+\bigl(A + \mathrm{diag}(P x)\bigr)\, p = q_0 + Q x
+$$
+
+gives the readings, for several gases and several operating points at once. A reading is any sum over the
+pressures of the cells and gases: a gauge with its sensitivity to each gas, a partial pressure from a residual gas
+analyser (RGA), or the loss rate of the beam from the gas (`loss_weights`).
+
+```python
+from shinku.research.vacuum import Gas, Observation, loss_weights, reconstruct
+
+h2 = Gas(line, source, pump, response)          # Q and P: cells x parameters; readings x cells
+fit = reconstruct([Observation([h2, co], data, error)], start, prior=1.0, prior_error=0.5)
+fit.x, fit.std                                  # the factors and their errors
+fit.data_std                                    # the errors without the prior; inf: not determined
+```
+
+**Look at `data_std` first.** More gas and more pumping can give the same readings, and the fit then returns
+what was assumed before. In the example, five factors are unknown: a ring of 216 m with 12 gauges, two gases,
+three new chambers, readings with errors of 5 % (10 % for the loss rate). The errors of the factors from the readings
+alone are:
+
+| Readings | H₂, old wall | CO, old wall | new chambers | H₂ speed | CO speed |
+|---|---|---|---|---|---|
+| gauges | not determined | not determined | 2.8 | 2.9 | 7.5 |
+| gauges, RGA | 1.1 | 9.3 | 4.6 | 0.66 | 15 |
+| gauges, RGA, loss rate | 0.36 | 0.75 | 0.30 | 0.21 | 1.2 |
+
+Twelve gauges alone do not determine a single factor. One RGA helps with H₂. The loss rate weighs the gases
+differently again: with it, all factors but the speed for CO have errors below their size.
+
+- The *start* must not matter: try several. The *prior* does matter; give one only if you would defend it.
+- Take off first what the gas does not cause: the base of a gauge, the Touschek part of a loss rate. Gauges at
+  their lower limit are no readings.
+- `error` is taken as independent from reading to reading. A calibration that is wrong for all gauges is not;
+  make it a parameter, or vary it.
+- The errors are linear approximations, and mean nothing for a factor that ends at 0.
+
+`select_gauges` takes rows of `data_jacobian` calculated for all possible places, and picks those
+that tell most about all factors together, one after the other. In the example it chooses one gauge in the
+middle of each group of new chambers, and two in the undisturbed part, far from them.
+
+![Pressure of both gases from the readings; CO before and after the additional pumps; speed added at each place](img/gauges.png)
+
+## Where to add pumps
+
+`sensitivity` gives, with one more solution, how the loss changes with the gas load and with the speed of every
+cell. `allocate` distributes a given total speed so that the loss is smallest:
+
+```python
+from shinku.research.vacuum import allocate, sensitivity
+
+r = sensitivity(line, weights)                  # r.loss, r.by_gas, r.by_speed
+more = allocate(line, weights, 0.5, places, limit=0.15)     # [m^3/s] in total, and at most per place
+```
+
+| 0.5 m³/s more for CO | Beam loss from CO |
+|---|---|
+| shared equally by 48 places | −20.8 % |
+| at the 4 places with the highest pressure | −32.4 % |
+| `allocate` | −36.6 % |
+
+The best solution has the same benefit per m³/s wherever a pump was added. Here it puts most of the speed at the
+new chambers and shares the rest thinly, and the gain over the simple choice is small: **compare with simple choices
+before building anything.** The speeds are those at the beam pipe, behind the conductance of the port (`limit`), and
+hold for one gas. Calculate the chosen pumps again with real sizes and all gases.
+
+## After chambers were replaced
+
+Kiryu's `[dose]` gives the same beam dose to the whole wall. `forecast` counts the photons of every cell by itself, over
+any history of currents, stops, replaced chambers (`retain` = 0) and changed pumps (`speed_factor`). The yield is
+
+$$
+\eta(D) = \eta_0 \left(1 + \frac{D}{D_0}\right)^{-\alpha} ,
+$$
+
+averaged exactly over each interval. Far above $D_0$ this is the law of `shinku.kiryu.gas.Yield`, whose numbers can be used:
+
+```python
+from shinku.research.dynamics import forecast
+
+y = YIELDS["copper"]["CO"]
+r = forecast(line, flux, seconds, y.eta0 * line.length, y.d0, y.alpha,      # flux: photons/s/m
+             retain=retain, weights=weights)                                # intervals x cells
+r.pressure, r.loss, r.dose
+```
+
+![Beam loss against dose, and the pressure around the new chambers](img/history.png)
+
+In the example two half-cells, 9 m of 216 m, are replaced after 2000 A h. In the first 50 A h afterwards the beam loss from CO is
+3 times higher than before, and 57 % of it comes from these 9 m. It is back within 10 % after 250 A h. A single dose
+for the whole ring shows none of this.
+
+The pressure is the steady one for the mean yield of each interval. Pump-down, gas stored in getters and their
+saturation are not included.
+
+## Ions and a warm wall
+
+The beam ionizes the gas, the ions hit the wall and free more gas. With $\eta$ molecules per ion and the cross
+section $\sigma$, a length $L$ of beam pipe gives off $(\eta \sigma L / e)\, I p$ (`ion_feedback`). Above a
+critical current there is no steady pressure any more. Between pumps of large speed at a distance $L$ it is
+
+$$
+(\eta I)_\mathrm{crit} = \frac{\pi^2 c\, e}{\sigma L^2} ,
+$$
+
+$c$ being the conductance times the length. `critical_current` finds it for any line, from the largest eigenvalue of
+$A^{-1} B$, where $B$ holds the values of `ion_feedback`.
+
+| Pumps every 8 m, beam pipe of 60 mm, CO, η = 3 | Critical current |
+|---|---|
+| formula | 1.46 A |
+| 10⁴ m³/s | 1.47 A |
+| 0.2 m³/s | 1.29 A |
+| 0.1 m³/s | 1.15 A |
+| 0.05 m³/s | 0.93 A |
+
+(The first two differ because the pumps are in the middle of the first and last of 400 cells.)
+
+![Pressure against current without feedback, with ions, and with ions and a warm wall](img/feedback.png)
+
+`equilibrium` adds gas that depends on the temperature of the wall, thermal ($e^{-E/kT}$) and from light, with a
+function of yours that gives the temperature for a pressure. The iteration starts from a cold wall and ends at the
+first steady state above it, or with an error when the pressure runs away. Current, light and temperature must belong together. That a steady state exists does not
+prove that it is stable, and one gas is followed: the ions of one gas that free another are not included.
+
+## Spread over magnet errors
+
+`ensemble` repeats a calculation for many random sets of magnet errors, and `risk` says how often the result
+is above a limit:
+
+```python
+from shinku.research.diagnostics import ensemble
+
+def measure(lattice, rng):                      # a ring with errors: any number or numbers
+    return lattice.light(wall, (21.7, 22.1), current=0.5).deposits.power.sum()
+
+r = ensemble(ring, [dict(elements=["Q*"], dx=5e-5, dy=5e-5, roll=0.0, k1=1e-3)], range(20), measure, limit=800)
+r["quantiles"], r["probability"], r["lower"], r["upper"]
+```
+
+![Distance of the light from the middle of the mask in 20 sets of errors](img/magnet_errors.png)
+
+In the example, errors of 50 µm of the quadrupoles leave the power on a mask within 1 %, but move the light up or down
+by up to 0.8 mm. It leaves the part of ±0.5 mm in 25 % of the sets. **With 20 sets, the 95 % interval is 11 to 47 %.** And
+0 of 20 still allows 16 %.
+
+The errors are those of `shinku-errors` ([errors.md](errors.md)), at the size given and without a correction of the orbit. For
+sets that reach a given beta beat and emittance, pass a function instead of the groups:
+
+```python
+ensemble(ring, lambda seed: Path(f"error_sets_out/errors_{seed}.sad").read_text(), [1, 2, 3], measure, limit)
+```
+
+A set without a stable ring stops the calculation; `skip_unstable=True` leaves it out and lists it.
+
+## Patterns in temperatures
+
+Measured minus calculated temperatures scatter. `diagnose` asks whether they do so in the pattern of a known
+cause: less water in one line, more light, a drift of one sensor. The pattern is the calculated change of every sensor
+for one unit of the cause.
+
+```python
+from shinku.research.diagnostics import diagnose
+
+z, found = diagnose(measured, predicted, 0.3, {"water of line 2": change, "light": other}, threshold=4,
+                    persistence=3)
+found["light"]["score"], found["light"]["alert"], found["light"]["residual_chi2"]
+```
+
+![Measured minus calculated temperatures, and the score of five patterns against time](img/temperatures.png)
+
+In the example, line 2 has 7 % less water from the hour 50 on:
+
+| Pattern | First alert | Amplitude, 60 to 90 h | χ² per reading |
+|---|---|---|---|
+| water of line 2 | 52 h | 7.7 % less water | 0.98 |
+| light | 52 h | 2.1 % more light | 8.2 |
+| water of line 1, water of line 3, sensor 11 | none by then | | 12 |
+
+Two patterns give an alert, because more light also warms line 2. **Only the one with χ² near 1 explains the readings.** Later, a
+drift of sensor 11 also raises the score of its water line. An alert is a reason to look, not a cause.
+
+Without a cause the score is normal with rms 1 if `error` is right. A calculation that is wrong by some percent
+for all currents is not noise: fit it on a normal period first, and test the thresholds on periods whose history is known.
+
+## Less noise in dark places
+
+Where only few reflected photons arrive, behind a mask or at a gauge port, most macro-photons are spent
+elsewhere. `reflect_light(..., importance=...)` starts them more often on the direct rays that matter, with smaller
+weights, so that all mean values stay what they were. `importance_from` finds these rays with a short run:
+
+```python
+from shinku.kosen.reflect import importance_from, reflect_light
+
+pilot = reflect_light(hits, scene, surface, n_photons=20_000, seed=1000)
+s = lambda q: scene.interpolate("sxy", q.object, q.triangle, q.u, q.v)[:, 0]
+target = (s(pilot) > 22.11) & (s(pilot) < 22.30)
+groups = np.digitize(s(hits), np.arange(4, 34, 0.25))           # one importance for every 0.25 m
+w = importance_from(pilot, target, groups)
+result = reflect_light(hits, scene, surface, n_photons=1_000_000, importance=w)
+```
+
+![Importance of the direct light against the place where it lands](img/importance.png)
+
+For the shadow of the mask in the [tutorial](tutorials/reflections.md), one run of 10,000 macro-photons gives the power to
+±1.1 W instead of ±2.4 W (spread of 8 runs), as 4 times as many would; the means are
+20.0 ± 0.4 W and 19.5 ± 0.8 W. The time for each macro-photon is about the same.
+
+- The noise grows in other places. Use a run without importance for these.
+- Take another seed for the pilot than for the run.
+- A pilot in which no light reaches the target cannot help; `floor` keeps following light that it missed.
+
+## Checks
+
+`tests/test_research.py`:
+
+- `reconstruct`: known factors come back from any start; over 200 sets of noise, the scatter of the results is
+  that given by `std` within 15 %.
+- `sensitivity` against differences; `allocate`: equal benefit at all places that received speed, to 0.1 %, and less elsewhere.
+- `critical_current` against the formula above, to 0.4 %. `equilibrium`: the equations are fulfilled to 10⁻⁶.
+- `forecast` against numerical integrals of the yield, to 10⁻⁷, and against Kiryu's yield at high dose.
+- `risk`: the interval holds the true probability in 95 ± 1 % of all cases (average over the probabilities, 5 and 30 sets).
+- `diagnose`: without a cause the score has rms 1 and passes 2 in 2.3 % of the times.
+- Importance: equal weights change nothing, to the last digit; unequal ones move no mean value.

@@ -179,7 +179,7 @@ f.photon, f.thermal, f.share(1.0, 1000)
 
 - Steady state, free molecular flow, diffuse re-emission, one temperature.
 - Pump speeds do not fall with the amount pumped.
-- No desorption by ions or electrons.
+- No desorption by ions or electrons. For ions in one dimension: [Studies](research.md#ions-and-a-warm-wall).
 - Perforated plates (`Plate`) are not cut into patches: use a port.
 - The two ends of the scene reflect: place them away from the region of interest.
 - Pressures follow the yields, which differ by factors between chambers.

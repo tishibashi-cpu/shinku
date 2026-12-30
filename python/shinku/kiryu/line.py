@@ -55,6 +55,10 @@ class Line:
 
     def solve(self):
         """Pressure in the middle of the cells [Pa]."""
+        return spsolve(self.matrix(), self.gas)
+
+    def matrix(self):
+        """Return the cell balance matrix in CSC format [m^3/s]."""
         if not np.any(self.speed > 0):
             raise ValueError("nothing pumps: there is no steady state")
         half = self.length / (2 * self.duct)
@@ -63,4 +67,4 @@ class Line:
         if self.ring:
             e, k = 1 / (half[0] + half[-1]), len(self.s) - 1
             a = a + coo_array(([e, e, -e, -e], ([0, k, 0, k], [0, k, k, 0])), shape=a.shape)
-        return spsolve(a.tocsc(), self.gas)
+        return a.tocsc()

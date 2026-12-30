@@ -76,6 +76,13 @@ errors
 
 ```{toctree}
 :hidden:
+:caption: "User guide: studies"
+
+research
+```
+
+```{toctree}
+:hidden:
 :caption: Reference
 
 api/index

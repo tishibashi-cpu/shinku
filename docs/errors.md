@@ -58,6 +58,9 @@ lattice uses the element `QF` more than once**: at the next `CELL` or `CALC`, SA
 the value of the first. The commands `DELX`, `DELY`, `DTHETA` and `DK` keep an error for each
 magnet. With `RANDOM`, magnets that touch each other get the displacement of the first one.
 
+To repeat a calculation for many sets of errors and see how often a limit is passed: `ensemble`, see
+[Studies](research.md#spread-over-magnet-errors).
+
 ## From Python
 
 ```python

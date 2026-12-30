@@ -3,8 +3,22 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
-## 0.1.6 (not released yet)
+## 0.2.0 (not released yet)
 
+- New module `shinku.research` for studies around a calculation, with a
+  [page](https://tishibashi-cpu.github.io/shinku/research.html) and examples
+  (`examples/research`). Its functions are new and may still change:
+  - gas loads and pumping speeds from gauges, partial pressures and beam loss, with what the readings do *not*
+    determine (`reconstruct`), and where more gauges tell most (`select_gauges`);
+  - how the beam loss depends on every pump (`sensitivity`) and the best distribution of more speed (`allocate`);
+  - pressure over a history with a dose for every place, replaced chambers and stops (`forecast`);
+  - the critical current of the pressure instability from ions, and the steady state with a warm wall
+    (`critical_current`, `equilibrium`);
+  - the spread of any result over random magnet errors (`ensemble`, `risk`);
+  - patterns of known causes in measured minus calculated temperatures (`diagnose`).
+- Reflected light: `importance` in `reflect_light` and `importance_from` lower the noise on a part of the wall that
+  few photons reach. Without them the results are the same as before.
+- `Line.matrix()`: the balance of the cells of a one-dimensional line.
 - Documentation: building SAD on macOS and Linux.
 
 ## 0.1.5 (2026-12-30)

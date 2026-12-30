@@ -160,6 +160,9 @@ power on a part of the wall with its statistical error.
 Not included: polarization in the reflectivity, fluorescence, scattering
 inside the wall.
 
+Less noise on a part of the wall that few photons reach: `importance`, see
+[Studies](research.md#less-noise-in-dark-places).
+
 ## Validation
 
 * Invented geometries (`tests/test_reflect.py`): positions of mirror

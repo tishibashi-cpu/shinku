@@ -297,7 +297,7 @@ def scatter(direction, normal, energy, surface: Surface, rng, g_facet: float = 1
 
 def reflect_light(hits: Hits, wall, surfaces, n_photons: int = 1_000_000, seed: int = 1,
                   max_reflections: int = 1000, roulette: float = 0.05,
-                  batch: int = 500_000) -> ReflectedLight:
+                  batch: int = 500_000, *, importance=None) -> ReflectedLight:
     """Follow the light that the wall reflects.
 
     hits: result of ``direct_light`` on the same wall (Scene or Wall).
@@ -305,7 +305,10 @@ def reflect_light(hits: Hits, wall, surfaces, n_photons: int = 1_000_000, seed: 
     "default" for all other tags). n_photons: macro-photons for the
     reflected light. roulette: weight, relative to the weight at the start,
     below which a photon is ended with probability 1/2 or continues with
-    twice the weight.
+    twice the weight. importance: a positive number for every direct hit;
+    macro-photons start there that many times as often, with a weight as
+    many times smaller. The mean of every result stays the same, the noise
+    moves from one place to another (``importance_from``).
     """
     scene = wall if isinstance(wall, Scene) else Scene.from_wall(wall)
     rng = np.random.default_rng(seed)
@@ -345,7 +348,19 @@ def reflect_light(hits: Hits, wall, surfaces, n_photons: int = 1_000_000, seed: 
         n_photons = 0
     n_half = n_photons // 2
     counts = {"power": n_photons - n_half, "number": n_half}
-    cum = {k: np.cumsum(refl[k].ravel()) for k in counts}
+    proposal = refl
+    norm_p, norm_n = tot_p, tot_n
+    if importance is not None:
+        bias = np.asarray(importance, dtype=float)
+        if bias.shape != (n,) or not np.isfinite(bias).all() or np.any(bias <= 0):
+            raise ValueError("importance must be positive and finite for each first hit")
+        if n:
+            bias = bias / bias.max()
+        if np.any(bias < 1e-10):
+            raise ValueError("importance range exceeds 1e10")
+        proposal = {k: refl[k] * bias[:, None] for k in counts}
+        norm_p, norm_n = (float(proposal[k].sum()) for k in ("power", "number"))
+    cum = {k: np.cumsum(proposal[k].ravel()) for k in counts}
     done = 0
     rays = np.zeros(n_photons, dtype=np.int64)
     start_e, start_w = np.zeros(n_photons), np.zeros(n_photons)
@@ -367,7 +382,9 @@ def reflect_light(hits: Hits, wall, surfaces, n_photons: int = 1_000_000, seed: 
                 e[m] = sp.sample(kind, is_pi[m], scale[ray[m]], angle[ray[m]], rng)
             normal = _normals(scene, hits, ray, d)
             # photon rate per macro-photon: the inverse of the combined density
-            w = 1.0 / (counts["power"] * e * E_CHARGE / tot_p + counts["number"] / tot_n)
+            w = 1.0 / (counts["power"] * e * E_CHARGE / norm_p + counts["number"] / norm_n)
+            if importance is not None:
+                w /= bias[ray]
             start_e[done:done + nb], start_w[done:done + nb] = e, w
             _follow(scene, surfaces, rng, hits.point[ray], d, normal, hits.tag[ray], e, w,
                     np.arange(done, done + nb), hits.source[ray], rec, out, max_reflections,
@@ -381,6 +398,41 @@ def reflect_light(hits: Hits, wall, surfaces, n_photons: int = 1_000_000, seed: 
                           reflected_photons=tot_n, ray=rays, incident=hits,
                           start_photons=start_w, start_energy=start_e, owner=owner,
                           spectra=[sp for sp, _ in spectra], **cat, **out)
+
+
+def importance_from(pilot: ReflectedLight, target, groups, weight="power", floor=0.1):
+    """``importance`` for ``reflect_light`` that lowers the noise on a part of
+    the wall, from a short run without it.
+
+    pilot: its result, with another seed than the run that follows. target:
+    mask over its later hits (``pilot.power``), True on the part of interest.
+    groups: a whole number from 0 for every direct hit; those with the same number
+    get the same importance, e.g. ``np.digitize(s, edges)``. Each group needs
+    some macro-photons in the pilot. weight: "power" or "photons".
+    floor: smallest importance over the largest, so that light that the pilot
+    missed is still followed.
+
+    The importance is the root mean square of what a macro-photon of the group
+    leaves on the target, relative to its start: the choice with the least noise."""
+    if weight not in ("power", "photons"):
+        raise ValueError('weight is "power" or "photons"')
+    if not 0 < floor <= 1:
+        raise ValueError("floor must be above 0, and at most 1")
+    groups = np.asarray(groups)
+    if groups.shape != (len(pilot.first),) or groups.dtype.kind not in "iu" or np.any(groups < 0):
+        raise ValueError("groups must be a whole number from 0 for every direct hit")
+    left = np.bincount(pilot.history, weights=getattr(pilot, weight) * target,
+                       minlength=pilot.n_photons)
+    start = pilot.start_photons * (pilot.start_energy * E_CHARGE if weight == "power" else 1.0)
+    if not left.any():
+        raise ValueError("no light of the pilot reached the target: take more macro-photons")
+    g = groups[pilot.ray]
+    k = int(groups.max()) + 1
+    square = np.bincount(g, weights=left**2 / start, minlength=k)
+    total = np.bincount(g, weights=start, minlength=k)
+    mean = np.sqrt(square.sum() / total.sum())          # for groups without a macro-photon
+    rms = np.sqrt(np.divide(square, total, out=np.full(k, mean**2), where=total > 0))
+    return np.maximum(rms / rms.max(), floor)[groups]
 
 
 def _normals(scene, hits, ray, d):

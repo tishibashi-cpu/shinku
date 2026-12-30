@@ -32,6 +32,9 @@ Kiryu: desorption -> pressure on the wall and beam       kiryu.md
 Kagero: beam lifetime                                    kagero.md
 ```
 
+`shinku.research` ([Studies](research.md)) uses these parts for questions around a calculation: what the gauges
+determine, where pumps help most, how a result spreads over magnet errors.
+
 ## Possible additions
 
 Not promised, and in no fixed order.
