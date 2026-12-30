@@ -3,11 +3,12 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
-## 0.1.5 (not released yet)
+## 0.1.5 (2026-12-30)
 
 - Reflectivity without a download: the scattering factors come from the package `periodictable`, now installed with Shinku.
   Before, the first calculation with a material needed the web site of CXRO, and stopped when the site did not answer.
-  Files that were downloaded before are used first, so results do not change.
+  Files that were downloaded before are used first. Results change only for silicon and magnesium, and negligibly:
+  a few rows of the tables that are out of order or double (Si at 1839 eV) are now sorted.
 
 ## 0.1.4 (2026-12-30)
 
