@@ -11,6 +11,7 @@ from scipy.sparse import diags
 from scipy.sparse.linalg import splu
 
 from ..kagero.scatter import rate
+from ..kiryu.gas import mean_speed
 from ..kiryu.line import Line
 
 
@@ -182,6 +183,37 @@ def sensitivity(line, weights, added=0.0) -> Sensitivity:
     w = _array(weights, line.s.shape)
     adj = lu.solve(w, trans="T")
     return Sensitivity(p, float(w @ p), adj, -adj * p)
+
+
+class ChamberSensitivity(NamedTuple):
+    """Result of ``chamber_sensitivity``. First axis: the points of the view."""
+
+    pressure: np.ndarray      # [Pa]
+    by_gas: np.ndarray        # per molecule/s from each patch [Pa s]
+    by_sticking: dict         # per sticking of each pump [Pa], never above 0
+    by_speed: dict            # per speed of each pump at its surface [Pa / (m³/s)]
+
+
+def chamber_sensitivity(model, source, view, gas="CO") -> ChamberSensitivity:
+    """``sensitivity`` in three dimensions: how the pressures at the points of a ``view`` depend on
+    the gas from every patch and on every pump of a ``shinku.kiryu.solve.Kiryu``, from one more
+    solution for each point. source: molecules/s from each patch.
+
+    A pump that keeps more molecules acts like a patch that gives off less. These are slopes for
+    small changes: a pump with twice the speed gives less than twice the effect."""
+    state = model.solve(source, gas)
+    by_gas = np.atleast_2d(model.response(view, gas))
+    area = model.exchange.area
+    arriving = area * state.rate
+    sticking, speed = {}, {}
+    for pump in model.pumps:
+        strips = model.strip_area[pump.strips]
+        part = np.bincount(model.patches.strip_patch[pump.strips], weights=strips, minlength=len(area))
+        part = part / np.where(area > 0, area, 1.0)
+        sticking[pump.name] = -by_gas @ (arriving * part)
+        speed[pump.name] = sticking[pump.name] * 4 / (
+            strips.sum() * mean_speed(gas, model.temperature))
+    return ChamberSensitivity(np.atleast_1d(state.pressure_at(view)), by_gas, sticking, speed)
 
 
 def allocate(line, weights, budget, candidates=None, limit=np.inf):

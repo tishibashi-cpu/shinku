@@ -147,7 +147,8 @@ longitudinal momentum. `[touschek]` adds the losses:
 
 * **Rate.** Piwinski's formula (DESY 98-179) with the second moments of the beam at each
   place from the normal modes, so vertical dispersion and coupling are in it. Intrabeam scattering
-  is not: give measured emittances and the bunch length at the current.
+  is not: give measured emittances and the bunch length at the current, or
+  [calculated ones](research.md#bunches-with-current).
 * **Momentum acceptance, linear.** Without `[tracking]`: the smaller of the RF bucket and the
   chamber for linear motion. It has no resonances and no change of the optics with momentum,
   and can be wrong by a large factor in either direction.

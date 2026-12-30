@@ -9,6 +9,16 @@ second number.
   (`conditioning.py`), and partial pressures with `reconstruct` (`rga.py`).
 - `reconstruct` returns the `covariance` of the parameters, for the error of a ratio, and accepts a gas
   for which every pumping speed is unknown.
+- More [studies](https://tishibashi-cpu.github.io/shinku/research.html) in `shinku.research`, with the examples
+  `bunch.py`, `losses.py` and `derivatives.py`:
+  - emittances, bunch length and energy spread with intrabeam scattering (`ibs_growth`, `equilibrium_beam`,
+    `damping_times`), and the shape of the bunch with a wake (`bunch_shape`), for Touschek lifetimes at high current;
+  - where Touschek particles are lost (`loss_map`), what the lifetime depends on (`lifetime_elasticity`), and whether
+    places and turns are enough (`converge`);
+  - `with_tracked_acceptance`: the tracked momentum acceptance for bremsstrahlung on the gas too;
+  - how a temperature depends on the heat in every cell and on the water (`temperature_sensitivity`), and a pressure in
+    three dimensions on every patch and pump (`chamber_sensitivity`), from one more solution.
+- `Tracking.first_loss`: the element and the turn in which SAD loses a particle.
 
 ## 0.2.0 (2026-12-31)
 

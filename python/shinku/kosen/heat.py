@@ -630,10 +630,10 @@ class _Solver:
                 cols += [j, i]
                 vals += [-1 / r, -1 / r]
                 diag += np.bincount(i, 1 / r, n) + np.bincount(j, 1 / r, n)
-        links = []
+        links, film = [], []                # film: d(conductance) / d(h) of the cooled faces
         used = {f: np.zeros(self.shape, dtype=bool) for f in self.q}
         for w in m.cooling:
-            cells, cond = [], []
+            cells, cond, by_h = [], [], []
             for axis, at in w.planes:
                 for cell, side in self._select(axis, at, w.box):
                     if used[axis, side][cell].any():
@@ -643,12 +643,14 @@ class _Solver:
                     area = np.broadcast_to(self._area(axis, side), self.shape)[cell]
                     cells.append(index[cell])
                     cond.append(1 / (1 / (half * self.k[cell]) + 1 / (w.h * area)))
+                    by_h.append((cond[-1] / w.h)**2 / area)
             if not cells:
                 raise ValueError(f"{w.name}: there is no free face to cool")
             i, g = np.concatenate(cells), np.concatenate(cond)
             diag += np.bincount(i, g, n)
             rhs += np.bincount(i, g * w.temperature, n)
             links.append((w, i, g))
+            film.append(np.concatenate(by_h))
         rows, cols, vals = (np.concatenate(v) for v in (rows, cols, vals))
         a = sp.csr_matrix((np.r_[vals, diag], (np.r_[rows, np.arange(n)],
                                                np.r_[cols, np.arange(n)])), shape=(n, n))
@@ -658,6 +660,7 @@ class _Solver:
             bad = sorted({self.names[v] for v in self.part[self.solid][np.isin(label, cold)]})
             raise ValueError(f"no way for the heat from {', '.join(bad)} to any cooling")
         t = _linear(a, rhs, tol)
+        self.system = a, t, links, film, share      # for shinku.research.heat
 
         temp = np.full(self.shape, np.nan)
         temp[self.solid] = t

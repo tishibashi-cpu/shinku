@@ -1,7 +1,7 @@
 ---
 myst:
   html_meta:
-    description: "Studies with Shinku: gas loads from vacuum gauges, placement of pumps and gauges, ion-induced pressure instability, conditioning, magnet errors, importance sampling, temperature diagnostics."
+    description: "Studies with Shinku: gas loads from vacuum gauges, placement of pumps and gauges, ion-induced pressure instability, conditioning, magnet errors, importance sampling, temperature diagnostics, intrabeam scattering, Touschek losses."
 ---
 
 # Studies
@@ -19,10 +19,13 @@ happens after chambers were replaced, how much does a result change with the err
 | At which current do ions or a warm wall let the pressure run away? | `critical_current`, `equilibrium` | `feedback.py` |
 | How often is a limit passed, over many sets of magnet errors? | `ensemble`, `risk` | `magnet_errors.py` |
 | Water, light or a sensor: what changed a temperature? | `diagnose` | `temperatures.py` |
+| How large is the bunch with current, and what does this do to the lifetime? | `equilibrium_beam`, `bunch_shape` | `bunch.py` |
+| Where are Touschek particles lost, and what does the lifetime depend on? | `loss_map`, `lifetime_elasticity`, `converge` | `losses.py` |
+| Which heat, water or pump does one sensor or gauge see? | `temperature_sensitivity`, `chamber_sensitivity` | `derivatives.py` |
 | Less noise where little reflected light arrives | `importance_from` | `importance.py` |
 
 ```bash
-python3 examples/research/gauges.py out         # also feedback.py, temperatures.py: no SAD
+python3 examples/research/gauges.py out         # also feedback.py, temperatures.py, derivatives.py: no SAD
 SHINKU_SAD=/path/to/SAD/bin/gs python3 examples/research/history.py out
 ```
 
@@ -233,6 +236,114 @@ drift of sensor 11 also raises the score of its water line. An alert is a reason
 Without a cause the score is normal with rms 1 if `error` is right. A calculation that is wrong by some percent
 for all currents is not noise: fit it on a normal period first, and test the thresholds on periods whose history is known.
 
+## Bunches with current
+
+The Touschek lifetime goes with the density of the bunch, and the density changes with the current. Two effects are here:
+
+**Scattering inside the bunch** (intrabeam scattering). `ibs_growth` gives the growth of the three
+emittances from the integral of Bjorken and Mtingwa, written with the moments of the beam from the normal modes, so vertical dispersion and coupling are
+included. `equilibrium_beam` finds the size at which radiation damping and scattering balance:
+
+```python
+from shinku.research.bunch import bunch_shape, damping_times, equilibrium_beam, wake_strength
+
+optics = ring_optics(text, "RING")
+b = equilibrium_beam(optics, particles, damping_times(text, "RING"), e2=e2, coupled=1.0)
+beam = touschek.beam(optics, *b[:4])                        # for the Touschek lifetime
+```
+
+`coupled` is the part of the vertical emittance that comes from coupling and grows with the horizontal one. It has to
+be known or assumed, and matters: the rest, from vertical dispersion, grows by itself.
+
+**A wake** changes the length and the shape. `bunch_shape` solves the equation of Haissinski for the density
+$\lambda(z)$, with the head at $z > 0$:
+
+$$
+\frac{\lambda'}{\lambda} = -\frac{z}{\sigma_z^2} + \frac{Q}{C\, \eta\, \sigma_\delta^2\, E/e}
+\int_z^\infty \lambda(z')\, w(z' - z)\, dz'
+$$
+
+with the charge $Q$, the circumference $C$, the momentum compaction $\eta$ and the wake $w$ of one turn [V/C], positive where energy is lost. `collisions` is the factor
+on Touschek rates that were calculated with a Gaussian bunch.
+
+![Size of the bunch, Touschek lifetime and shape of the bunch against the current](img/bunch.png)
+
+In the example, the ring of the tutorials at 1 GeV with an invented impedance, scattering doubles the emittance at 2 mA for each bunch, and
+the Touschek lifetime is 16 min instead of the 4 min for the bunch without current. The wake adds 2 min.
+
+- The Coulomb logarithm is known to some 10 %, and so are the growth rates. The default is that of SAD.
+- Above the threshold of the microwave instability the energy spread grows as well. `bunch_shape` knows nothing about this.
+- The scattering is calculated for a Gaussian bunch, not for the shape with the wake. Space charge, electron clouds and the other beam are not included.
+
+## Where Touschek particles go
+
+`loss_map` tracks particles after a collision like the calculation of the lifetime, and asks SAD where and when each is
+lost. Every particle stands for the rate of collisions that give such a change of momentum, so the sum over the map is the
+inverse of the lifetime.
+
+```python
+from shinku.research.touschek import converge, lifetime_elasticity, loss_map
+
+m = loss_map(track, beam, particles, places=40, kicks=40, highest=0.03)      # track: shinku.kagero.touschek.Tracking
+m.lifetime, m.largest(5), m.first_turns(10)
+r = lifetime_elasticity(optics, particles, low, high, e1=4e-9, e2=4e-11, sigma_z=6e-3, sigma_delta=7e-4)
+```
+
+![Effect of the momentum acceptance on the lifetime along the ring, and share of the losses at two collimators](img/losses.png)
+
+| Vertical gap | Lifetime | Lost at the vertical jaws | at the horizontal jaws | Within 10 turns |
+|---|---|---|---|---|
+| ±5 mm | 3395 s | 90 % | 10 % | 23 % |
+| ±3.5 mm | 3096 s | 92 % | 8 % | 30 % |
+| ±2.5 mm | 2599 s | 94 % | 6 % | 40 % |
+
+`lifetime_elasticity` tells how many percent of lifetime one percent of each quantity gives. Here it is 2.2 % for the momentum
+acceptance of the whole ring, 1 % for the bunch length and 0.3 % for the vertical emittance. The left figure shows at which places a larger acceptance
+would help.
+
+`converge` repeats the tracking with more places and turns until the lifetime stays the same:
+
+| Places | Turns | Lifetime | Change |
+|---|---|---|---|
+| 15 | 75 | 3618 ± 43 s | |
+| 30 | 150 | 3182 ± 25 s | −12.1 % |
+| 60 | 300 | 3078 ± 17 s | −3.2 % |
+| 120 | 600 | 3070 ± 13 s | −0.3 % |
+
+- The place is the element with the aperture that stops the particle: a jaw, or the entrance of a thick element, where the
+  chamber is checked. It is not the point on the wall, and jaws do not scatter: particles that would go on
+  from the edge of a jaw end there.
+- The particles start on the closed orbit, with a change of momentum only. The map does not give the losses from the gas.
+- `with_tracked_acceptance` hands the tracked acceptance to the losses by bremsstrahlung on the gas, for which Kagero takes the linear
+  one.
+
+## What one sensor sees
+
+How does the temperature at a sensor depend on where the light falls? Instead of one calculation for every place, one more
+solution of the same equations gives the answer for all of them (the adjoint method):
+
+```python
+from shinku.research.heat import temperature_sensitivity
+from shinku.research.vacuum import chamber_sensitivity
+
+r = temperature_sensitivity(model, (0.0505, 0.0005, 0.0085))      # a HeatModel and a point in it
+r.power                     # K for one W in every cell
+r.film["water"]             # K for one W/m²K more heat transfer
+c = chamber_sensitivity(kiryu, gas, gauge)          # a Kiryu, molecules/s per patch, a view
+c.by_gas, c.by_speed["near 0.4 m"]
+```
+
+![Sensor temperature against the place of the light, and effect of gas along a beam pipe on a gauge](img/derivatives.png)
+
+Left: a mask with water below one half only. The curve comes from one solution, the points from new calculations with the light there. Right: gas
+at different places of a beam pipe with two pumps, as a gauge in the middle sees it.
+
+- The temperature is a sum over the heat, so `r.power` is exact for any heat. For the heat transfer, stickings and speeds
+  the derivatives hold for small changes: 10 % more speed of one pump lowers the pressure by 4.25 %, not by the 4.55 % of the
+  derivative.
+- The derivatives can be multiplied: K per W times W per ampere is K per ampere. The change of a temperature in
+  °C for `diagnose` comes from them directly.
+
 ## Less noise in dark places
 
 Where only few reflected photons arrive, behind a mask or at a gauge port, most macro-photons are spent
@@ -272,3 +383,12 @@ For the shadow of the mask in the [tutorial](tutorials/reflections.md), one run 
 - `risk`: the interval holds the true probability in 95 ± 1 % of all cases (average over the probabilities, 5 and 30 sets).
 - `diagnose`: without a cause the score has rms 1 and passes 2 in 2.3 % of the times.
 - Importance: equal weights change nothing, to the last digit; unequal ones move no mean value.
+
+`tests/test_research_beam.py`:
+
+- `ibs_growth` against the integral of Bjorken and Mtingwa, to 10⁻⁶. `equilibrium_beam` against the intrabeam scattering of
+  SAD (`INTRA`), for a ring in which the emittance more than doubles: emittance and energy spread within 1.5 % and 1 %.
+- `bunch_shape` against the closed solutions for a resistance and an inductance.
+- `loss_map`: the same particles are lost as in the calculation of the lifetime, the lifetimes agree within the steps of the
+  momentum, and all losses are at the two pairs of jaws.
+- All derivatives against differences of two calculations.

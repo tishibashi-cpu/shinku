@@ -22,3 +22,24 @@ How to use them: [Studies](../research.md).
 .. automodule:: shinku.research.diagnostics
    :members:
 ```
+
+## touschek
+
+```{eval-rst}
+.. automodule:: shinku.research.touschek
+   :members:
+```
+
+## bunch
+
+```{eval-rst}
+.. automodule:: shinku.research.bunch
+   :members:
+```
+
+## heat
+
+```{eval-rst}
+.. automodule:: shinku.research.heat
+   :members:
+```

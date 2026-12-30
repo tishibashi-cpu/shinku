@@ -239,20 +239,20 @@ shnkB=BeamLine@@Join[Flatten[Table[Join[Take[shnkL,{{If[i==1,1,shnkP[[i-1]]],shn
 USE shnkB;
 {setup}
 CELL; RFSW; RAD; {cod} NOFLUC; CALC6D; CALC;
-NPARA={workers};
+{flags}NPARA={workers};
 shnkO={{"DX","DPX","DY","DPY","DZ","DDP"}};
 shnkG[k_,d_]:=Module[{{n=Length[d[[1]]],b}},
   b=Table[Twiss[#,k],{{n}}]&/@shnkO;
   b=b+d;
-  TrackParticles[{{k,Append[b,Table[1,{{n}}]]}},LINE["LENGTH"]][[2]]];
+  TrackParticles[{{k,{launch}}},LINE["LENGTH"]][[2]]];
 f=OpenWrite["{out}"];
 WriteString[f,ToString[LINE["S","$$$"],CForm],"\\n"];
 Scan[Function[{{k}},Scan[WriteString[f,ToString[Twiss[#,k],CForm],"\\n"]&,Take[shnkO,4]]],{{{starts}}}];
 shnkR={{}};
 {particles}
-shnkR=Table[Join@@(#[[i]]&/@shnkR),{{i,7}}];
+shnkR=Table[Join@@(#[[i]]&/@shnkR),{{i,{columns}}}];
 shnkR=TrackParticles[{{1,shnkR}},1,1,{turns}][[2]];
-Scan[WriteString[f,ToString[If[#==1,1,0]],"\\n"]&,shnkR[[7]]];
+{report}
 Close[f];
 abort;
 """
@@ -280,6 +280,35 @@ class Tracking:
     def survive(self, rows, offsets) -> np.ndarray:
         """Which particles are still there after the turns: offsets (groups, n, 6) from the closed
         orbit (x, px, y, py, z, delta) at the entrances ``rows`` of the element table."""
+        got, _ = self._track(rows, offsets, "", "Append[b,Table[1,{n}]]", 7,
+                             'Scan[WriteString[f,ToString[If[#==1,1,0]],"\\n"]&,shnkR[[7]]];')
+        return np.array([v == "1" for v in got]).reshape(np.shape(offsets)[:2])
+
+    def first_loss(self, rows, offsets):
+        """(row of the element table, turn) where each particle is lost, -1 for those that survive;
+        offsets as for ``survive``. The row is that of the thick element whose entrance has the
+        aperture. Turn 1 ends at the first passage of the start of the line."""
+        got, cut = self._track(
+            rows, offsets, "NOPOL; LOSSMAP; ",
+            "Join[b,{Table[1,{n}],Table[0,{n}],Table[0,{n}]}]", 9,
+            r'Scan[Function[{q},Scan[WriteString[f,ToString[#,CForm],"\n"]&,q]],Take[shnkR,{7,9}]];',
+            3)
+        flag, at, turn = np.array([float(v.replace("*^", "e")) for v in got]).reshape(
+            3, *np.shape(offsets)[:2])
+        n = len(self.optics.table.s)
+        # the line that SAD tracks has one more element in front of each row of cut
+        origin = np.insert(np.arange(n), cut, cut)
+        # the first turn is tracked by itself; SAD then gives its losses with a minus sign
+        turn = np.where(at < 0, 1, turn + 1)
+        lost, at = flag != 1, np.abs(at).astype(int) - 1
+        if np.any(lost & ((at < 0) | (at >= len(origin)))):
+            raise SadError("SAD gave no place for a lost particle")
+        row = np.full(at.shape, -1)
+        row[lost] = origin[at[lost]]
+        return row, np.where(lost, turn, -1).astype(int)
+
+    def _track(self, rows, offsets, flags, launch, columns, report, values=1):
+        """The words that SAD writes for the particles, and the rows with an aperture in front."""
         o, rows, offsets = self.optics, np.asarray(rows), np.asarray(offsets)
         cut, lim = apert(o, self.aperture)
         ok = cut > 0                    # the line keeps its first element
@@ -304,6 +333,7 @@ class Tracking:
             "{" + _list(c) + "}" for c in q.T)) for k, q in zip(start, offsets))
         out = "flags.dat"
         res = run_sad(head + _TRACK.format(
+            flags=flags, launch=launch, columns=columns, report=report,
             at=_list(cut + 1), names=_list(names), setup=with_errors(self.setup), out=out,
             particles=put,
             cod="RADCOD;" if self.radiation else "NORADCOD;", starts=_list(start),
@@ -311,14 +341,14 @@ class Tracking:
             sad=self.sad, timeout=self.timeout, files=[out])
         got = res.files.get(out, "").split()
         n = 1 + 4 * len(rows)
-        if len(got) != n + offsets.shape[0] * offsets.shape[1]:
+        if len(got) != n + values * offsets.shape[0] * offsets.shape[1]:
             raise SadError("SAD did not finish the tracking\n" + res.log[-3000:])
         q = np.array([float(v.replace("*^", "e")) for v in got[:n]])
         off = np.abs(q[1:].reshape(-1, 4) - o.table.orbit[rows][:, :4]).max()
         if abs(q[0] - o.circumference) > 1e-6 * o.circumference or not off < 1e-5:
             raise SadError(f"the line with apertures differs: length {q[0]:g} m, closed orbit by "
                            f"up to {off:.2g} m or rad")
-        return np.array([v == "1" for v in got[n:]]).reshape(offsets.shape[:2])
+        return got[n:], cut
 
     def search(self, rows, rays, levels=(8, 4, 3), say=None) -> np.ndarray:
         """The largest part (0 to 1) of each ray (n, 6) that survives. Tried in levels[0] steps from
