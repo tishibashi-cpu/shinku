@@ -110,6 +110,8 @@ data = np.genfromtxt(Path(__file__).parent / "data/ler_gauges_winter.csv", delim
 before, since = data["run"] == "2025c", data["run"] == "2026ab"
 q = data["dose_Ah"][since] - 601.0                          # beam dose since the winter stop [A h]
 fit = q < 600
+# days without beam on which these gauges rose slowly to 5e-4 Pa: getters activated once more [A h]
+ACTIVATED = {"D11_L21": (378, 1156), "D04_L02": (378, 1156, 2938), "D04_L03": (378, 1156, 2938)}
 print("\nbellows replaced in the winter; readings in 1e-8 Pa/A, fit to the first 600 A h"
       "\n         before  first day  600 A h  June   gas of the old walls   alpha"
       "   measured / forecast after 600 A h (95 % within)")
@@ -129,6 +131,8 @@ for a, g in zip(ax, ("D11_L21", "D04_L02", "D04_L03")):
         a.plot(q[fit], line[fit], color=c, lw=1.4)
         a.plot(q[~fit], line[~fit], color=c, lw=1.4, ls="--", label=f"gas of the old walls: {name}")
     a.axhline(last, color=MUTED, lw=1.2, ls=":", label="before the stop")
+    for k, x in enumerate(ACTIVATED[g]):
+        a.axvline(x, color=MUTED, lw=1, alpha=0.6, zorder=0, label=None if k else "getters activated")
     a.set_xscale("log")
     a.set_yscale("log")
     a.yaxis.set_minor_formatter(NullFormatter())
@@ -136,5 +140,5 @@ for a, g in zip(ax, ("D11_L21", "D04_L02", "D04_L03")):
     style(a, None, None)
 fig.supxlabel("beam dose since the winter stop [A h]; fit to 600, then forecast (dashed)", fontsize=10)
 fig.supylabel("reading per current [Pa/A]", fontsize=10)
-fig.legend(*ax[0].get_legend_handles_labels(), loc="outside upper center", ncols=4, frameon=False)
+fig.legend(*ax[0].get_legend_handles_labels(), loc="outside upper center", ncols=5, frameon=False)
 fig.savefig(out / "superkekb_bellows.png", dpi=130)

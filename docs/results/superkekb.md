@@ -334,9 +334,23 @@ as much as in the last days before the stop, or nothing.
   below that level. This is what D02_L17 and D05_L23 showed above.
 - **With the new surface alone the forecast is right within about a factor of 2** over 3400 A h, and α is 0.6 to 1.0. That was seen
   after the fact, so it is no proof that the old walls gave nothing.
-- The readings do not fall evenly. At D11_L21 they halved between 14 and 18 February (350 to 390 A h) and fell by a third between 17
-  and 21 March. The first step is inside the period of the fit: a fit that ends before it, at 350 A h, gives α = 0.78 there and a forecast
-  2.5 times too high. The reasons for the steps are not known to us, and a model of the dose alone cannot foresee them.
+- **The steps in the readings are activations of the getters.** On 16 February, 18 March and 20 May 2026 (378, 1156 and
+  2938 A h, grey lines), without beam in either ring, readings rose within hours to about 5 × 10⁻⁴ Pa and fell again, as they do when
+  getters are heated: at all three gauges, in May only at D04. A model of the dose alone cannot foresee what follows:
+
+  | Gauge | 16 February | 18 March | 20 May |
+  |---|---|---|---|
+  | D11_L21 | 0.41 | 0.77 | not activated |
+  | D04_L02 | 0.78 | 0.96 | 0.98 |
+  | D04_L03 | 0.65 | 0.90 | 0.95 |
+
+  Reading per ampere 20 to 80 A h after, relative to the 60 A h before. In February it was 1.02 to 1.22 at the six gauges of the
+  section above that did not rise and are not near their lower limit. The gain was largest at the first activation, when the surfaces were new and
+  gave off most gas.
+- The first activation lies inside the period of the fit. A fit that ends before it, at 350 A h, gives α = 0.78 at D11_L21 and a
+  forecast 2.5 times too high there. So α contains the getters too and is no property of the surface alone.
+- D05_L23 of the section above rose in the same way on 16 February and 18 March (0.93 and 0.70 times the reading afterwards),
+  which is part of the reason why its forecast is too high.
 
 ## Gas from the walls, from a residual gas analyser
 

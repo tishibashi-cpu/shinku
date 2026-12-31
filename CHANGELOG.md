@@ -5,7 +5,8 @@ second number.
 
 ## 0.2.2 (not released yet)
 
-- SuperKEKB example `conditioning.py`: also three gauges next to bellows replaced in the winter stop.
+- SuperKEKB example `conditioning.py`: also three gauges next to bellows replaced in the winter stop,
+  with the days on which getters were activated.
 
 ## 0.2.1 (2026-12-31)
 
