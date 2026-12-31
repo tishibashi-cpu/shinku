@@ -43,6 +43,7 @@ class Model:
         self.kiryu = Kiryu(self.exchange, temperature)
         self.temperature = float(temperature)
         self.sources: dict = {}             # name -> {gas: molecules/s per cell}
+        self.adsorbed: list = []            # (gas, mask of cells, Adsorption, coverage)
         self.laws: dict = {}                # name -> factor against time, for ``pump_down``
 
     def area(self, tag) -> float:
@@ -98,6 +99,20 @@ class Model:
         an inlet, a part whose gas load was measured. 1 mbar l/s = 0.1 Pa m^3/s. law: as in
         ``outgassing``."""
         self._spread(name, self._where(tag, center, radius), rates, True, law)
+        return self
+
+    def adsorption(self, tag, gases, coverage=1.0):
+        """Surfaces to which molecules stick and from which they are freed again, for
+        ``pumpdown.pump_down``: {gas: ``gas.Adsorption``}. coverage: part of the
+        places taken at the start; 1 after a stay in air. In a steady state it changes nothing, so
+        ``solve`` leaves it out."""
+        if not 0 <= coverage <= 1:
+            raise ValueError("coverage: from 0 to 1")
+        cells = self.kiryu.whole(self._where(tag, None, None))
+        for g, a in gases.items():
+            if any(g == h and np.any(cells & m) for h, m, _, _ in self.adsorbed):
+                raise ValueError(f"there is already {g} on part of {tag!r}")
+            self.adsorbed.append((g, cells, a, float(coverage)))
         return self
 
     def desorption(self, name, rates):

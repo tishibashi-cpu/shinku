@@ -36,7 +36,8 @@ Unknown entries are errors.
 | `[[mark]]` | `tag`, `center`, `size` (a radius or three sides), `of`: gives part of a surface its own tag |
 | `[[pump]]` | `tag`, or `center` and `radius`; `speed = {N2 = 300}` or `sticking = {N2 = 0.01}`; `name` |
 | `[[gas]]` | `tag`, or `center` and `radius`; `rate` [Pa m^3/(s m^2)] or `total` [Pa m^3/s] by gas; `name`; for a warm surface `energy` [kJ/mol] of desorption, `temperature` [K] and `reference` [K] of the rate (default: that of the model); `decay` for `[pump_down]`, see below |
-| `[pump_down]` | `until` [s], `from` [s], `per_decade` (10), `start = {N2 = 0.01}` [Pa], `off = ["name of a pump"]`: pressure against time instead of the steady state |
+| `[[adsorption]]` | `tag`, `gas` (H2O), `coverage` at the start (1), `energy = [65, 125]` [kJ/mol], `density` [1/m²], `sticking`: molecules that stick and are freed again, with `[pump_down]` |
+| `[pump_down]` | `until` [s], `from` [s], `per_decade` (10), `start = {N2 = 0.01}` [Pa], `off = ["name of a pump"]`, `bake = {temperature = 423, start = 36000, duration = 86400, ramp = 7200, tags = ["main"]}` [K, s]: pressure against time instead of the steady state |
 | `[[line]]` | `name`, `from`, `to`, `n`: pressure along a straight line |
 | `[[curve]]` | `name`, `points = [[x, y, z], ...]` or `file` (x, y, z in columns), `n` or `step`, `smooth`: pressure along straight pieces from point to point, or (`smooth = true`) a smooth curve through them |
 | `[wall_temperature]` | `tag = K` for every surface that is colder or warmer than `temperature` in `[model]`, for example `shield = 77` |
@@ -119,7 +120,7 @@ m.outgassing({"main": {"H2": 1e-7}}, name="hydrogen", law=Diffusion(1e-3, 5e-16)
 h = pump_down(m, np.geomspace(0.01, 1e6, 100), start={"N2": 0.01})           # times [s], first pressure [Pa]
 h.mean()["total"], h.at((0, 0, 0.2))["H2O"]     # [Pa] for every time: on the wall, at points inside
 h.state(3600).report()                          # everything at one time, as from m.solve()
-rise = pump_down(m, [1, 10, 100], start=h, off="turbo")                      # pump closed; its time starts at 0
+rise = pump_down(m, 1e6 + np.array([1, 10, 100]), start=h, off="turbo")      # goes on from there, pump closed
 ```
 
 - **Laws** are factors on the rate against the time. `PowerLaw(power)` is $(t/1\,\mathrm{h})^{-\text{power}}$, with a power near 1 usual for
@@ -131,8 +132,34 @@ rise = pump_down(m, [1, 10, 100], start=h, off="turbo")                      # p
   the last time.
 - **What is calculated:** the balance of every cell with the gas that is on its way between the walls, so that long tubes take the time
   they need to empty. Changes within a single flight across the chamber (milliseconds) are not resolved.
-- **What is not:** water that sticks to the wall and is freed again. This is what makes the load fall as $1/t$, and it depends on the pump. The law
-  is an input, from a measurement on a similar chamber. The first part of a real pump-down, above about 1e-3 Pa, is not molecular either.
+- **Going on from an earlier result:** `start=h` takes the last state of `h`, with what is then on the wall, and keeps its clock: the
+  new times are later than the last one of `h`. The pumps may be closed or open in between.
+- **What is not:** the first part of a real pump-down, above about 1e-3 Pa, is not molecular.
+
+### Water on the wall, and baking it out
+
+Instead of giving the load of water as a law, let it stick to the wall and come off again:
+
+```python
+from shinku.kiryu.gas import Adsorption, Diffusion, bake
+
+heat = bake(423.15, start=36000, duration=86400)            # 150 °C for a day, from 10 h on, ramps of 2 h
+m.adsorption("main", {"H2O": Adsorption()})                 # full at the start
+steel = dict(thickness=1e-3, diffusivity=1.4e-16, energy=48.2e3, age=3.2e7)
+m.outgassing({"main": {"H2": 7e-9}}, law=Diffusion(**steel, temperature=heat))
+h = pump_down(m, np.geomspace(60, 1e6, 100), temperature=heat)     # or temperature={"main": heat}
+h.on_wall("H2O")                                            # molecules per m² for every time
+```
+
+- **Model:** places for the molecules with binding energies spread evenly from 65 to 125 kJ/mol. Molecules that hit a free place stick with the
+  probability `sticking`, and those bound with the energy $E$ leave at the rate $\nu\,e^{-E/RT}$ with $\nu$ = 10¹³ /s. In equilibrium this is the isotherm
+  of Temkin, which P. A. Redhead used for the pump-down of water (J. Vac. Sci. Technol. A 13, 467 (1995)). The load falls as $1/t$ by itself, and
+  molecules go from a warm part to a cold one.
+- **Numbers:** the default density gives the 3e-7 Pa m³/(s m²) that P. Chiggiato ([arXiv:2006.07124](https://arxiv.org/abs/2006.07124)) lists for
+  stainless steel after 10 h at room temperature. While the load falls as $1/t$ it is proportional to `density` over the width of the energy range and depends little on `sticking`, which
+  is assumed. Other surfaces need their own measurement.
+- **Hydrogen** in the metal is `Diffusion` with an activation `energy`; the bakeout is given to the law as well. In the input file `decay` with `energy` [kJ/mol]
+  and `age` [s] takes the temperature from `bake`.
 
 ## Conductance and effective speed
 
@@ -184,6 +211,8 @@ Examples from the textbook, from the orifice to pumping a vessel down, are in [t
 - Pumping down: a tube of 10 diameters, closed at one end, against 150,000 molecules followed in time by a separate program: gas left after 2 to
   24 ms (64% to 2%) within 1% of the gas left at the start, and at the end within the statistics (2%), with cells of a quarter of the radius. With
   closed pumps the pressure rises as gas load over volume within 0.5%.
+- Water on the wall: a vessel with a slow pump, with and without a bakeout, against the equations of an even gas solved by a separate program: within 0.2%
+  over seven decades of time, and within 1% during the bakeout until the water is gone.
 
 ## Limits
 

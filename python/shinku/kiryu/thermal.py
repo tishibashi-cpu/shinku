@@ -12,8 +12,8 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..constants import C_LIGHT
+from .gas import R_GAS
 
-R_GAS = 8.314462618         # [J/(mol K)]
 MU0 = 4e-7 * math.pi
 
 

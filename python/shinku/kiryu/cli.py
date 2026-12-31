@@ -17,7 +17,7 @@ from ..result import Result, no_window, save
 from . import chamber as shapes
 from .chamber import Chamber
 from .conductance import conductance, speed_at
-from .gas import Diffusion, PowerLaw
+from .gas import Adsorption, Diffusion, PowerLaw, bake, table
 from .model import Model, write_profile
 from .profile import Profile, curve
 from .pumpdown import pump_down
@@ -31,7 +31,8 @@ KINDS = {"pipe": {"shape", "length", "start", "direction", "up", "to", "after", 
          "bend": {"shape", "radius", "angle", "start", "direction", "toward", "after", "ends"},
          "stl": {"file", "scale", "solid"}}
 SECTIONS = {"title", "length_unit", "speed_unit", "model", "part", "mark", "pump", "gas", "line",
-            "curve", "conductance", "speed", "wall_temperature", "pump_down"}
+            "curve", "conductance", "speed", "wall_temperature", "pump_down",
+            "adsorption"}
 
 
 @dataclass(repr=False)
@@ -180,8 +181,8 @@ def _table(path):
     return [r for r in rows if len(r) == 3]
 
 
-def _decay(row, u, where):
-    """The law of [[gas]] decay = {...}."""
+def _decay(row, u, where, heat):
+    """The law of [[gas]] decay = {...}; heat: the bakeout of the surface."""
     if row is None:
         return None
     where += ", decay"
@@ -191,22 +192,46 @@ def _decay(row, u, where):
         if "power" in row:
             _only(row, {"power", "at", "hold"}, where)
             return PowerLaw(**row)
-        _only(row, {"thickness", "diffusivity", "at", "hold"}, where)
+        _only(row, {"thickness", "diffusivity", "at", "hold", "energy", "age", "reference"}, where)
         _need(row, "diffusivity", where)
-        return Diffusion(**{**row, "thickness": u * row["thickness"]})
+        return Diffusion(**{**row, "thickness": u * row["thickness"],
+                            "energy": 1e3 * row.get("energy", 0.0), "temperature": heat})
     except (ValueError, TypeError) as err:
         raise InputError(f"{where}: {err}") from err
 
 
-def _pump_down(row, model):
+def _heat(row, room):
+    """Temperatures against time of [pump_down] bake = {...}, {tag: pairs}; None: all surfaces."""
+    if "bake" not in row:
+        return {}
+    where = "pump_down, bake"
+    q = row["bake"]
+    _only(q, {"temperature", "start", "duration", "ramp", "tags"}, where)
+    try:
+        h = bake(*(_need(q, n, where) for n in ("temperature", "start", "duration")),
+                 q.get("ramp", 7200.0), room)
+        table(h)
+    except (ValueError, TypeError) as err:
+        raise InputError(f"{where}: {err}") from err
+    return {tag: h for tag in q.get("tags", [None])}
+
+
+def _pump_down(row, model, heat):
     where = "pump_down"
-    _only(row, {"until", "from", "per_decade", "start", "off"}, where)
+    _only(row, {"until", "from", "per_decade", "start", "off", "bake"}, where)
     end = _need(row, "until", where)
     first = row.get("from", min(1.0, 1e-3 * end))
     if not 0 < first < end:
         raise InputError(f"{where}: from and until [s] must increase from above 0")
     n = int(np.ceil(np.log10(end / first) * row.get("per_decade", 10))) + 1
-    return pump_down(model, np.geomspace(first, end, max(n, 2)), row.get("start"), row.get("off", ()))
+    times = np.geomspace(first, end, max(n, 2))
+    for h in heat.values():                 # show the bakeout, too
+        t = np.array([q[0] for q in h])
+        t = np.concatenate([np.linspace(a, b, 17) for a, b in zip(t, t[1:])])
+        times = np.union1d(times, t[(t > first) & (t < end)])
+    times = times[np.r_[True, np.diff(times) > 1e-9 * end]]
+    return pump_down(model, times, row.get("start"), row.get("off", ()),
+                     temperature=heat.get(None, heat) if heat else None)
 
 
 def run(data, folder=Path("."), rays=None):
@@ -242,7 +267,7 @@ def run(data, folder=Path("."), rays=None):
         r = speed_at(ch, at, sticking, speeds, gases, row.get("n", 200_000), temperature)
         out.append(f"effective speed at {at} (all pumps together)")
         out += [f"  {g:5}{1e3 * r.speed[g]:10.4g} +- {1e3 * r.error[g]:.2g} l/s" for g in r.speed]
-    if "gas" in data:
+    if "gas" in data or "pump_down" in data:
         size = u * _need(m, "size", "model")
         model = Model(ch, size, rays or m.get("rays", 1024), temperature, m.get("seed", 1))
         try:
@@ -258,7 +283,21 @@ def run(data, folder=Path("."), rays=None):
             model.pump(row.get("name", row.get("tag", f"pump {k}")), **_place(row, u, where),
                        speed=None if s is None else {g: v * x for g, x in s.items()},
                        sticking=row.get("sticking"))
-        for k, row in enumerate(data["gas"], 1):
+        heat = _heat(data.get("pump_down", {}), temperature)
+        for k, row in enumerate(data.get("adsorption", []), 1):
+            where = f"adsorption {k}"
+            _only(row, {"tag", "gas", "coverage", "density", "energy", "sticking", "frequency"}, where)
+            if "pump_down" not in data:
+                raise InputError(f"{where}: only with [pump_down]; it does not change a steady state")
+            q = {n: row[n] for n in ("density", "sticking", "frequency") if n in row}
+            try:
+                if "energy" in row:
+                    q["energy"] = tuple(1e3 * np.broadcast_to(np.asarray(row["energy"], float), 2))
+                model.adsorption(_need(row, "tag", where), {row.get("gas", "H2O"): Adsorption(**q)},
+                                 row.get("coverage", 1.0))
+            except (KeyError, ValueError, TypeError) as err:
+                raise InputError(f"{where}: {err.args[0]}") from err
+        for k, row in enumerate(data.get("gas", []), 1):
             where = f"gas {row.get('name', k)}"
             _only(row, {"name", "tag", "center", "radius", "rate", "total", "energy", "temperature",
                         "reference", "decay"}, where)
@@ -277,9 +316,10 @@ def run(data, folder=Path("."), rays=None):
                      for g, x in q.items()}
             model._spread(row.get("name", row.get("tag", f"gas {k}")),
                           model._where(place.get("tag"), place.get("center"), place.get("radius")),
-                          q, "total" in row, _decay(row.get("decay"), u, where))
+                          q, "total" in row, _decay(row.get("decay"), u, where,
+                                                    heat.get(None, heat.get(row.get("tag")))))
         if "pump_down" in data:
-            history = _pump_down(data["pump_down"], model)
+            history = _pump_down(data["pump_down"], model, heat)
             p = history.mean()["total"]
             out += [f"after {t:9.3g} s: {q:.3e} Pa, mean on the wall"
                     for t, q in zip(history.time[::-10][::-1], p[::-10][::-1])]
@@ -309,7 +349,7 @@ def run(data, folder=Path("."), rays=None):
                 raise InputError(f"{where}: {err}") from err
             profiles[row.get("name", f"curve{k}")] = result.on_curve(p)
     elif not out:
-        raise InputError("nothing to compute: give [[gas]], [[conductance]] or [[speed]]")
+        raise InputError("nothing to compute: give [[gas]], [pump_down], [[conductance]] or [[speed]]")
     return "\n".join(out), result, profiles, history
 
 

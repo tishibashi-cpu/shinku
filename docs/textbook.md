@@ -1,7 +1,7 @@
 ---
 myst:
   html_meta:
-    description: "Textbook problems of vacuum technology calculated with Shinku: orifice conductance, conductances in series, elbow, test dome for pumping speed, sticking of a cavity, pump-down."
+    description: "Textbook problems of vacuum technology calculated with Shinku: orifice conductance, conductances in series, elbow, test dome for pumping speed, sticking of a cavity, pump-down, bakeout."
 ---
 
 # Textbook problems of vacuum technology
@@ -17,6 +17,7 @@ python3 examples/chamber/cavity.py figures
 python3 examples/chamber/beaming.py figures
 python3 examples/chamber/transpiration.py figures
 python3 examples/chamber/pump_down.py figures
+python3 examples/chamber/bakeout.py figures
 ```
 
 All are for free molecular flow, with molecules that leave the wall with the cosine distribution. How a chamber is described
@@ -178,7 +179,29 @@ as $t^{-1/2}$, and a small leak.
   $4L^2/(\pi^2 D)$ = 21 ms with $D = d\bar v/3$, for a tube so long that its ends do not count. Volume over conductance gives 51 ms, too long by a factor of two: most of
   the gas does not have to pass the whole tube.
 
+## What a bakeout does
+
+The same vessel, now with water that sticks to its wall and is freed again, and with hydrogen dissolved in the steel. `bakeout.py`
+heats it for 24 hours, ten hours after the start of the pump.
+
+![Pressure against time without bakeout, baked at 80 and 150 °C and with a cold end plate; partial pressures of water and hydrogen after a week against the temperature of the bakeout](img/bakeout.png)
+
+- **Without heating** water comes off as $1/t$ by itself: the weakly bound molecules first, then ever stronger ones. After a week it still makes 1.3e-7 Pa, four times
+  the hydrogen, and after 300 days 31% of the water is still there. All of that is bound so firmly that it hardly matters.
+- **Heating** raises the pressure up to a hundredfold for a few hours, while the water leaves. At 150 °C all of it goes. Back at room temperature the pressure is 2.1e-8 Pa instead of 3.3e-7 Pa on the third day.
+- **Even 80 °C helps:** it leaves the most firmly bound 19%, which at room temperature stays where it is. In the model, 24 hours
+  at 60 °C bring the water to a thirtieth. In practice 120 °C for at least 12 hours are recommended for metals (Chiggiato 2020).
+- **Then hydrogen is left.** A day at 150 °C lowers it by a third only, at 250 °C by a factor of four, because it must diffuse out of the metal. Much less takes a treatment of the parts in a vacuum furnace at
+  950 °C before assembly.
+- **A cold place spoils it.** With the end plate at room temperature, the plate takes up water from the warm gas and keeps half of its own. On the third day the
+  water is back at 3.5e-9 Pa, where the vessel heated all over has none.
+
+The density of the water is chosen to give the measured 3e-7 Pa m³/(s m²) after 10 hours, and the content of hydrogen to give the 3e-9 after a day at 150 °C
+(both from Chiggiato 2020). The rest follows from the model ([chambers.md](chambers.md#water-on-the-wall-and-baking-it-out)); real walls differ.
+
 ## References
 
+- P. Chiggiato, [arXiv:2006.07124](https://arxiv.org/abs/2006.07124) (2020): outgassing of water and hydrogen, isotherms, bakeout, vacuum firing.
+- P. A. Redhead, J. Vac. Sci. Technol. A 13, 467 (1995), [doi:10.1116/1.579381](https://doi.org/10.1116/1.579381): pump-down of an adsorbed gas.
 - P. Clausing, Z. Phys. 66, 471 (1930): directions of the molecules behind a tube.
 - C. W. Oatley, Br. J. Appl. Phys. 8, 15 (1957), [doi:10.1088/0508-3443/8/1/305](https://doi.org/10.1088/0508-3443/8/1/305): composite systems at very low pressure.

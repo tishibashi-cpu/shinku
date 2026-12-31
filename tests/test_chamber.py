@@ -33,7 +33,7 @@ from shinku.kiryu.conductance import (  # noqa: E402
     tube_intensity,
     tube_transmission,
 )
-from shinku.kiryu.gas import Diffusion, PowerLaw, mean_speed  # noqa: E402
+from shinku.kiryu.gas import Adsorption, Diffusion, PowerLaw, bake, mean_speed  # noqa: E402
 from shinku.kiryu.line import Line  # noqa: E402
 from shinku.kiryu.model import Model, write_profile  # noqa: E402
 from shinku.kiryu.pumpdown import pump_down  # noqa: E402
@@ -600,3 +600,144 @@ def test_example_of_pumping_down(tmp_path):
     volume_over_speed, fall = (float(x) for x in re.findall(r"(?:V/S =|1/e in) (\S+) s", text))
     assert fall == pytest.approx(volume_over_speed, rel=0.02)
     assert re.findall(r"s +\S+ +(H2O|H2|N2) ", text)[0] == "H2O"
+
+
+def test_diffusion_during_a_bakeout():
+    q = {"thickness": 1e-3, "diffusivity": 1e-16, "energy": 48e3, "age": 1e7}
+    heat = bake(423.15, 1e4, 5e4, ramp=1e3)
+    assert heat == ((1e4, 293.15), (1.1e4, 423.15), (6.1e4, 423.15), (6.2e4, 293.15))
+    warm, cold = Diffusion(**q, temperature=heat), Diffusion(**q)
+    up = np.exp(-48e3 / 8.314462618 * (1 / 423.15 - 1 / 293.15))
+    assert warm(5e3) == pytest.approx(cold(5e3), rel=1e-6)
+    # after the bakeout: as after the longer time that it stands for
+    t = np.linspace(1e4, 6.2e4, 200001)
+    k = np.exp(-48e3 / 8.314462618 * (1 / np.interp(t, *zip(*heat)) - 1 / 293.15))
+    assert k.max() == pytest.approx(up)
+    assert warm(1e5) == pytest.approx(cold(1e5 - 5.2e4 + trapezoid(k, t)), rel=1e-6)
+    for bad in ([(0, 300), (0, 400)], [(0, -1)], [1, 2, 3]):
+        with pytest.raises(ValueError):
+            Diffusion(**q, temperature=bad)
+
+
+@pytest.mark.parametrize("heat", [None, bake(353.15, 1e4, 2e4, ramp=2e3)])
+def test_water_on_the_wall(heat):
+    from scipy.integrate import solve_ivp
+    m = vessel()
+    a = Adsorption(bins=20)
+    t = np.array([10, 100, 1e3, 9e3, 1.5e4, 3e4, 4e4, 1e6])
+    h = pump_down(m.adsorption("main", {"H2O": a}), t, temperature=heat)
+    p = h.mean()["H2O"]
+    # the same for gas that is even in the vessel, by another solver
+    area, V, E, N = m.area("main"), inside(m), a.energies(), a.density / 20
+    v0 = mean_speed("H2O")
+
+    def warmth(s):
+        return 293.15 if heat is None else np.interp(s, *zip(*heat))
+
+    def change(s, y):
+        x = y[0] * mean_speed("H2O", warmth(s)) / 4 / V
+        r = a.sticking * x * (N - y[1:]) / a.density \
+            - 1e13 * np.exp(-E / 8.314462618 / warmth(s)) * y[1:]
+        return np.r_[-area * r.sum() - 0.02 * x * 4 / v0, r]
+
+    y, now, want = np.r_[0, np.full(20, N)], 0.0, []
+    for s in sorted({*t, *([] if heat is None else (q[0] for q in heat))}):
+        y, now = solve_ivp(change, (now, s), y, "BDF", rtol=1e-7, atol=1e6).y[:, -1], s
+        if s in t:
+            want.append(y[0] / V * 1.380649e-23 * warmth(s))
+    np.testing.assert_allclose(p, want, rtol=0.02)
+    if heat is None:            # 1/t with density R T / width of the energies
+        q = p[3] * 0.02 / area / (1.380649e-23 * 293.15)
+        assert q == pytest.approx(a.density * 8.314462618 * 293.15 / 60e3 / 9e3, rel=0.03)
+    assert np.all(np.diff(h.on_wall("H2O", "main")) < 0)
+    # what leaves the wall goes to the pump
+    k = {q[1]: q[3] for q in h.state(4e4).balance()}
+    assert k["source"] == pytest.approx(k["pump"], rel=0.01)
+
+
+def test_water_between_a_cold_and_a_warm_wall():
+    ch = Chamber(24).pipe("main", 0.3, 0.3, ends=("pump", "plate"))
+    m = Model(ch, 0.06, n_rays=256).pump("p", "pump", speed={"H2O": 0.02})
+    a = {"H2O": Adsorption(bins=30)}
+    m.adsorption("main", a, 0.3).adsorption("plate", a, 0.0)
+    before = pump_down(m, [1e3])
+    assert before.on_wall("H2O", "plate")[0] > 0
+    # closed: nothing is lost, and in the end the wall is in equilibrium with the gas
+    h = pump_down(m, [2e3, 1e9, 1e12], start=before, off="p", temperature={"plate": 350.0})
+    A, e = m.exchange.area, m.exchange
+    total = [b @ A + (J * e.flight).sum() / mean_speed("H2O")
+             for b, J in zip(h.bound["H2O"], h.leaving["H2O"])]
+    start = before.bound["H2O"][0] @ A
+    np.testing.assert_allclose(total, start, rtol=2e-3)
+    x = h.leaving["H2O"][-1].mean()
+    for tag, warmth in (("main", 293.15), ("plate", 350.0)):
+        q = a["H2O"]
+        hit = q.sticking * x / q.density
+        want = q.density * np.mean(hit / (hit + q.freed(warmth)))
+        assert h.on_wall("H2O", tag)[-1] == pytest.approx(want, rel=0.01)
+    # molecules gather on the colder wall
+    assert h.on_wall("H2O", "plate")[-1] < h.on_wall("H2O", "main")[-1]
+    with pytest.raises(ValueError, match="from 1000 s or later"):
+        pump_down(m, [1], start=before)
+    with pytest.raises(ValueError, match="already"):
+        m.adsorption("plate", a)
+    with pytest.raises(ValueError, match="sticking"):
+        Adsorption(sticking=2)
+
+
+def test_going_on_is_the_same_as_one_run():
+    m = vessel()
+    m.adsorption("main", {"H2O": Adsorption(bins=20)})
+    m.outgassing({"main": {"N2": 1e-6}}, law=PowerLaw(1.0))
+    once = pump_down(m, [100, 1e4, 1e5]).mean()
+    then = pump_down(m, [1e4, 1e5], start=pump_down(m, [100])).mean()
+    for g in ("H2O", "N2"):
+        np.testing.assert_allclose(then[g], once[g][1:], rtol=2e-3)
+
+
+def test_a_bakeout_in_the_input_file(tmp_path, capsys):
+    f = tmp_path / "c.toml"
+    text = """
+        [model]
+        size = 0.04
+        rays = 128
+        [[part]]
+        name = "main"
+        shape = 0.1
+        length = 0.2
+        ends = ["pump", "far"]
+        [[pump]]
+        tag = "pump"
+        speed = {H2 = 0.01, H2O = 0.01}
+        [[adsorption]]
+        tag = "main"
+        """
+    down = "[pump_down]\nuntil = 1e5\nfrom = 100\nper_decade = 3\n"
+    heat = "bake = {temperature = 400, start = 2e4, duration = 2e4, tags = ['main']}\n"
+    gas = """[[gas]]
+        tag = "main"
+        rate = {H2 = 1e-9}
+        decay = {thickness = 0.001, diffusivity = 1.4e-16, energy = 48, age = 1e7}
+        """
+    p = {}
+    for name, end in (("cold", down), ("warm", down + heat + gas)):
+        f.write_text(text + end)
+        assert main([str(f), "-o", str(tmp_path / name)]) == 0
+        q = np.genfromtxt(tmp_path / name / "history.csv", delimiter=",", names=True)
+        p[name] = q["p_H2O_Pa"][-1]
+    assert p["warm"] < 0.01 * p["cold"]
+    k = np.argmin(abs(q["time_s"] - 3e4))
+    assert q["p_H2_Pa"][k] > 50 * q["p_H2_Pa"][0] and q["p_H2_Pa"][-1] < q["p_H2_Pa"][0]
+    for bad in ("", down + "bake = {temperature = 400}\n", down + heat.replace("400", "-1"),
+                down + heat.replace("main", "none")):
+        f.write_text(text + bad)
+        assert main([str(f), "-o", str(tmp_path / "bad")]) == 1, bad
+    capsys.readouterr()
+
+
+def test_example_of_a_bakeout(tmp_path):
+    text = example("bakeout", tmp_path, 128)
+    rows = {q[0]: float(q[1]) for q in re.findall(r"^(\S.*?)  +\S+ +(\S+) +\S+ +\S+ +\S+%$", text, re.M)}
+    assert rows["150 °C, 24 h"] < rows["80 °C, 24 h"] < 0.2 * rows["no bakeout"]
+    water = [float(q) for q in re.findall(r"water (\d\S+) Pa, h", text)]
+    assert len(water) >= 5 and water[1] > water[2] > water[3]

@@ -16,11 +16,14 @@ second number.
 - Kiryu: directions of the molecules that leave a tube or any chamber (`conductance.beam`), and Clausing's formula for round
   tubes (`tube_intensity`).
 - Kiryu: pressure against time in chambers (`pumpdown.pump_down`, `[pump_down]` in the input file): the gas of the volume, gas
-  loads that fall (`PowerLaw`, `Diffusion`, or any function, given as `law`), the rise with closed pumps.
-- Seven textbook examples in `examples/chamber/` (docs/textbook.md): `orifice.py`, why the plate is thin around the hole;
+  loads that fall (`PowerLaw`, `Diffusion`, or any function, given as `law`), the rise with closed pumps, also going on from an earlier result.
+- Kiryu: water that sticks to the wall and is freed again (`Model.adsorption`, `gas.Adsorption`) and bakeouts (`gas.bake`, `temperature` of
+  `pump_down`; `[[adsorption]]` and `bake` in the input file). `Diffusion` follows the temperature of the wall.
+- Eight textbook examples in `examples/chamber/` (docs/textbook.md): `orifice.py`, why the plate is thin around the hole;
   `series.py`, conductances in series and a bend; `test_dome.py`, where to put the gauge when a pumping speed is measured;
   `cavity.py`, how holes raise the pumping of a surface; `beaming.py`, the beam from a tube; `transpiration.py`, vessels at
-  different temperatures; `pump_down.py`, what limits the pressure when.
+  different temperatures; `pump_down.py`, what limits the pressure when;
+  `bakeout.py`, what heating does to water and hydrogen.
 
 ## 0.2.2 (2026-12-31)
 

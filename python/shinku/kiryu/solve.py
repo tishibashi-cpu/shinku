@@ -112,6 +112,14 @@ class Kiryu:
         temperature arriving) and gas loads in Pa m^3/s refer everywhere."""
         if not (np.isfinite(temperature) and temperature > 0):
             raise ValueError("temperatures are in K, above 0")
+        cells = self.whole(strips)
+        if self.wall is None:
+            self.wall = np.full(len(self.patches), self.temperature)
+        self.wall[cells] = temperature
+
+    def whole(self, strips):
+        """Mask of the patches that these strips make up; an error if they cover some only in
+        part."""
         p, strips = self.patches, np.asarray(strips)
         chosen = np.zeros(len(p.strip_patch), dtype=bool)
         chosen[strips] = True
@@ -120,10 +128,9 @@ class Kiryu:
         if not chosen.any():
             raise ValueError("no surface selected")
         if np.any((part > 0) & (part < whole)):
-            raise ValueError("a patch can have only one temperature: select by tag")
-        if self.wall is None:
-            self.wall = np.full(len(p), self.temperature)
-        self.wall[part > 0] = temperature
+            raise ValueError("a patch can have only one kind of wall and one temperature: select by "
+                             "tag")
+        return part > 0
 
     def add_pump(self, name, strips, speed=None, sticking=None):
         """A pump on part of the wall. strips: from ``Patches.select``. speed:
