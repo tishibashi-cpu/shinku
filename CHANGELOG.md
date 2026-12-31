@@ -9,6 +9,7 @@ second number.
   with the days on which getters were activated.
 - `shinku.research.dynamics.forecast` can have getters that fill with gas and are activated again (`getter`, `capacity`, `taken`,
   `activated`); the bellows of the SuperKEKB example shows it.
+- Documentation: the gain by importance sampling, measured with 64 runs, is a factor of 2.7 in macro-photons, not 4.
 
 ## 0.2.1 (2026-12-31)
 

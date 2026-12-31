@@ -390,8 +390,8 @@ result = reflect_light(hits, scene, surface, n_photons=1_000_000, importance=w)
 ![Importance of the direct light against the place where it lands](img/importance.png)
 
 For the shadow of the mask in the [tutorial](tutorials/reflections.md), one run of 10,000 macro-photons gives the power to
-±1.1 W instead of ±2.4 W (spread of 8 runs), as 4 times as many would; the means are
-20.0 ± 0.4 W and 19.5 ± 0.8 W. The time for each macro-photon is about the same.
+±1.2 W instead of ±1.9 W (spread of 64 runs), as 2.7 ± 0.7 times as many would; the means are
+19.8 ± 0.1 W and 19.6 ± 0.2 W. (The example makes 8 runs of each, too few to know the spread well.) The time for each macro-photon is about the same.
 
 - The noise grows in other places. Use a run without importance for these.
 - Take another seed for the pilot than for the run.
