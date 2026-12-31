@@ -309,63 +309,32 @@ the fit, not what changes later.
 - One yield stands for all gases, and the gauges at 10⁻⁸ Pa (D03_L04 and D01 before the shutdown) are at their lower limit:
   the walls there may have been cleaner than assumed.
 
-### Bellows replaced in the winter stop
+### A bellows replaced in the winter stop
 
-Between 2025c and 2026ab bellows were replaced near the gauge D11_L21 and near D04_L02 and D04_L03, and the beam pipes there were
-inspected and cleaned. The same script fits the first 600 A h after the stop and leaves the other 3400 A h to `forecast`.
+Between 2025c and 2026ab a bellows was replaced near the gauge D11_L21, the beam pipes there were inspected and cleaned, and all
+getters of the ring were activated. The same script fits the first 600 A h after the stop and leaves the other 3400 A h to
+[`forecast`](../research.md#getters-that-fill-and-are-activated-again).
 
-The old walls are the difficulty. All three gauges stood at 14 to 19 × 10⁻⁸ Pa/A before the stop and were still falling, and all getters of
-the ring were activated anew in the stop. So the gas that the old walls add afterwards is not known. The black and blue curves are the limits:
-as much as in the last days before the stop, or nothing.
+![Readings of the gauge D11_L21 next to a replaced bellows against the beam dose, with three fits and forecasts](img/superkekb_bellows.png)
 
-![Readings of three gauges next to replaced bellows against the beam dose, with two fits and forecasts](img/superkekb_bellows.png)
+The reading was 13.6 × 10⁻⁸ Pa/A before the stop, 1683 on the first day after it, 25.3 at 600 A h and 5.5 in June 2026.
 
-| Gauge | before the stop | first day | 600 A h | June 2026 | Gas of the old walls | α | measured / forecast after 600 A h (95 % within) |
-|---|---|---|---|---|---|---|---|
-| | 10⁻⁸ Pa/A | 10⁻⁸ Pa/A | 10⁻⁸ Pa/A | 10⁻⁸ Pa/A | | | |
-| D11_L21 | 13.6 | 1683 | 25.3 | 5.5 | as before | 1.14 | 0.39 (0.34 to 0.74) |
-| | | | | | none | 1.02 | 0.95 (0.74 to 1.35) |
-| D04_L02 | 15.6 | 159 | 11.1 | 4.4 | as before | 1.22 | 0.47 (0.27 to 0.68) |
-| | | | | | none | 0.60 | 1.26 (0.92 to 1.88) |
-| D04_L03 | 18.7 | 469 | 17.5 | 5.8 | as before | 1.10 | 0.53 (0.30 to 0.80) |
-| | | | | | none | 0.76 | 1.36 (0.92 to 2.06) |
+| Model | α | measured / forecast after 600 A h (95 % within) |
+|---|---|---|
+| new surface, old walls as before the stop | 1.14 | 0.39 (0.34 to 0.74) |
+| new surface alone | 1.02 | 0.95 (0.74 to 1.35) |
+| new surface alone, and getters that fill | 0.95 | 1.06 (0.94 to 1.28) |
 
-- **The old level is the wrong start after such a stop.** With it the forecast is two to three times too high, and all three gauges fell
-  below that level. This is what D02_L17 and D05_L23 showed above.
-- **With the new surface alone the forecast is right within about a factor of 2** over 3400 A h, and α is 0.6 to 1.0. That was seen
-  after the fact, so it is no proof that the old walls gave nothing.
-- **The steps in the readings are activations of the getters.** On 16 February, 18 March and 20 May 2026 (378, 1156 and
-  2938 A h, grey lines), without beam in either ring, readings rose within hours to about 5 × 10⁻⁴ Pa and fell again, as they do when
-  getters are heated: at all three gauges, in May only at D04. A model of the dose alone cannot foresee what follows:
-
-  | Gauge | 16 February | 18 March | 20 May |
-  |---|---|---|---|
-  | D11_L21 | 0.41 | 0.77 | not activated |
-  | D04_L02 | 0.78 | 0.96 | 0.98 |
-  | D04_L03 | 0.65 | 0.90 | 0.95 |
-
-  Reading per ampere 20 to 80 A h after, relative to the 60 A h before. In February it was 1.02 to 1.22 at the six gauges of the
-  section above that did not rise and are not near their lower limit. The gain was largest at the first activation, when the surfaces were new and
-  gave off most gas.
-- **Getters that fill explain the steps at D11_L21.** The green curves have no gas of the old walls, and getters whose speed falls with
-  the gas they took up and which are fresh after each activation ([`forecast`](../research.md#getters-that-fill-and-are-activated-again)).
-  The first 600 A h, with one activation, fix the yield, α, the speed of the getters relative to the other pumps, and their capacity.
-  Days up to 100 A h after an activation are left out:
-
-  | Gauge | α | measured / forecast after 600 A h (95 % within) | without getters, from above |
-  |---|---|---|---|
-  | D11_L21 | 0.95 | 1.06 (0.94 to 1.28) | 0.95 (0.74 to 1.35) |
-  | D04_L02 | 0.60 | 1.31 (0.95 to 1.93) | 1.26 (0.92 to 1.88) |
-  | D04_L03 | 0.75 | 1.50 (1.01 to 2.20) | 1.36 (0.92 to 2.06) |
-
-  At D11_L21 the curve foretells the second step too. At D04 it is no better than the dose alone: there the readings rose between about
-  1300 and 2200 A h, which neither model contains and whose reason we do not know. So this is one success in three, and
-  not yet a method for forecasts. Speed and capacity are determined poorly: at two gauges the best speed is at the edge of the range that
-  was tried (30 times the other pumps).
-- The first activation lies inside the period of the fit. A fit that ends before it, at 350 A h, gives α = 0.78 at D11_L21 and a
-  forecast 2.5 times too high there. So α contains the getters too and is no property of the surface alone.
-- D05_L23 of the section above rose in the same way on 16 February and 18 March (0.93 and 0.70 times the reading afterwards),
-  which is part of the reason why its forecast is too high.
+- **The old level is the wrong start after such a stop.** The reading fell below it, as at D02_L17 and D05_L23 above.
+- **The two steps are activations of the getters.** On 16 February and 18 March 2026 (378 and 1156 A h, grey lines), without beam in
+  either ring, the reading rose within hours to about 5 × 10⁻⁴ Pa and fell again, as it does when getters are heated. Per ampere it
+  was then 0.41 and 0.77 times that before (20 to 80 A h after, relative to the 60 A h before). D05_L23 above rose in the same way on
+  both days, which is part of the reason why its forecast is too high.
+- **Getters that fill explain the steps.** Their speed falls with the gas they took up, and they are fresh after each activation. The fit
+  contains only the first activation; the second step is foretold. The last row leaves out 100 A h after each activation, when gas of
+  the heating is still there.
+- This is the clearest case. Over the other gauges whose getters were activated, the model with getters was in general no better than
+  the dose alone, so it is not yet a method for forecasts. The speed and capacity of the getters are also determined poorly.
 
 ## Gas from the walls, from a residual gas analyser
 

@@ -11,7 +11,7 @@ Both rings of SuperKEKB (KEK, Japan) as an example at full size. The results are
 | `ring.py` | light on the walls of both whole rings |
 | `arc.toml`, `arc.py` | light and pressure in one arc cell of the LER |
 | `ir.py` | light with reflections around the interaction point |
-| `conditioning.py` | gauges next to places opened in the shutdown of 2025: forecast from the first six weeks; the same for bellows replaced in the winter after it |
+| `conditioning.py` | gauges next to places opened in the shutdown of 2025: forecast from the first six weeks; the same for a bellows replaced in the winter after it |
 | `rga.py` | what a residual gas analyser says about the gas from the walls |
 | `data/ler_gauges.csv`, `data/ler_gauges_winter.csv`, `data/ler_rga.csv` | measured: eight and three vacuum gauges of the LER, October 2024 to June 2026; partial pressures, 2019 |
 

@@ -6,7 +6,7 @@ the first six weeks foretell the following five months? (docs/results/superkekb.
 Each gauge is looked at alone. Its reading per ampere is that of the old walls, as before the
 shutdown, plus gas from the new surface, whose yield falls as (1 + dose/D0)^-alpha with a dose that
 starts from 0. The size of the new part and alpha are fitted to the run 2025c only; ``forecast``
-then goes on through 2026ab. The second part does the same for bellows that were replaced in the
+then goes on through 2026ab. The second part does the same for a bellows that was replaced in the
 winter stop between the two runs, from the first 600 A h of 2026ab, and also with getters that
 fill and are activated again.
 """
@@ -105,15 +105,15 @@ fig.supylabel("reading per current [Pa/A]", fontsize=10)
 fig.legend(*ax[0, 0].get_legend_handles_labels(), loc="outside upper center", ncols=4, frameon=False)
 fig.savefig(out / "superkekb_conditioning.png", dpi=130)
 
-# Bellows replaced in the winter stop, when all getters of the ring were activated too. The gas of
+# A bellows replaced in the winter stop, when all getters of the ring were activated too. The gas of
 # the old walls after that is not known: between nothing and as much as in the last days before the stop.
 data = np.genfromtxt(Path(__file__).parent / "data/ler_gauges_winter.csv", delimiter=",", names=True,
                      dtype=None, encoding=None, skip_header=2)
 before, since = data["run"] == "2025c", data["run"] == "2026ab"
 q = data["dose_Ah"][since] - 601.0                          # beam dose since the winter stop [A h]
 fit = q < 600
-# days without beam on which these gauges rose slowly to 5e-4 Pa: getters activated once more [A h]
-ACTIVATED = {"D11_L21": (378, 1156), "D04_L02": (378, 1156, 2938), "D04_L03": (378, 1156, 2938)}
+# days without beam on which this gauge rose slowly to 5e-4 Pa: getters activated once more [A h]
+ACTIVATED = (378, 1156)
 
 # Getters that fill: speed s0 (that of the other pumps is 1) times exp(-taken/capacity). All
 # combinations of alpha, s0 and capacity at once, as the cells of a line that do not touch.
@@ -138,40 +138,39 @@ def fill_and_activate(y, times):
     return np.exp(curve[i] + size[i]), [v[i] for v in grid], settled
 
 
-print("\nbellows replaced in the winter; readings in 1e-8 Pa/A, fit to the first 600 A h"
+print("\na bellows replaced in the winter; readings in 1e-8 Pa/A, fit to the first 600 A h"
       "\n         before  first day  600 A h  June   gas of the old walls   alpha"
       "   measured / forecast after 600 A h (95 % within)")
-fig, ax = plt.subplots(1, 3, figsize=(11, 3.9), sharex=True, layout="constrained")
-for a, g in zip(ax, ("D11_L21", "D04_L02", "D04_L03")):
-    per_a = data[g] / data["current_A"]
-    y, last = per_a[since], np.median(per_a[before][-10:])
-    head = (f"{g}{1e8 * last:8.1f}{1e8 * y[0]:11.0f}{1e8 * np.median(y[fit][-5:]):9.1f}"
-            f"{1e8 * np.median(y[-10:]):6.1f}")
-    a.plot(q, y, "o", ms=2.6, color="#f47230", label="measured")
-    for name, old, c in (("as before the stop", last, INK), ("none", 0.0, "#257de0")):
-        line, alpha = extrapolate(y, q, old, np.nonzero(fit)[0])
-        x = (y / line)[~fit]
-        print(f"{head:41}   {name:20}{alpha:8.2f}{np.median(x):10.2f}  "
-              "({:.2f} to {:.2f})".format(*np.percentile(x, [2.5, 97.5])))
-        head = ""
-        a.plot(q[fit], line[fit], color=c, lw=1.4)
-        a.plot(q[~fit], line[~fit], color=c, lw=1.4, ls="--", label=f"gas of the old walls: {name}")
-    line, best, settled = fill_and_activate(y, ACTIVATED[g])
-    x = (y / line)[~fit & settled]
-    print(f"{'':41}   {'none, getters fill':20}{best[0]:8.2f}{np.median(x):10.2f}  "
-          "({:.2f} to {:.2f})".format(*np.percentile(x, [2.5, 97.5]))
-          + f"   s0 {best[1]:.2g}, capacity {best[2]:.2g}")
-    a.plot(q[fit], line[fit], color="#2a9d5c", lw=1.4)
-    a.plot(q[~fit], line[~fit], color="#2a9d5c", lw=1.4, ls="--", label="none, and getters that fill")
-    a.axhline(last, color=MUTED, lw=1.2, ls=":", label="before the stop")
-    for k, x in enumerate(ACTIVATED[g]):
-        a.axvline(x, color=MUTED, lw=1, alpha=0.6, zorder=0, label=None if k else "getters activated")
-    a.set_xscale("log")
-    a.set_yscale("log")
-    a.yaxis.set_minor_formatter(NullFormatter())
-    a.set_title(f"{g}, bellows replaced", fontsize=9, loc="left")
-    style(a, None, None)
-fig.supxlabel("beam dose since the winter stop [A h]; fit to 600, then forecast (dashed)", fontsize=10)
-fig.supylabel("reading per current [Pa/A]", fontsize=10)
-fig.legend(*ax[0].get_legend_handles_labels(), loc="outside upper center", ncols=3, frameon=False)
+g = "D11_L21"
+fig, a = plt.subplots(figsize=(8, 4.2), layout="constrained")
+per_a = data[g] / data["current_A"]
+y, last = per_a[since], np.median(per_a[before][-10:])
+head = (f"{g}{1e8 * last:8.1f}{1e8 * y[0]:11.0f}{1e8 * np.median(y[fit][-5:]):9.1f}"
+        f"{1e8 * np.median(y[-10:]):6.1f}")
+a.plot(q, y, "o", ms=2.6, color="#f47230", label="measured")
+for name, old, c in (("as before the stop", last, INK), ("none", 0.0, "#257de0")):
+    line, alpha = extrapolate(y, q, old, np.nonzero(fit)[0])
+    x = (y / line)[~fit]
+    print(f"{head:41}   {name:20}{alpha:8.2f}{np.median(x):10.2f}  "
+          "({:.2f} to {:.2f})".format(*np.percentile(x, [2.5, 97.5])))
+    head = ""
+    a.plot(q[fit], line[fit], color=c, lw=1.4)
+    a.plot(q[~fit], line[~fit], color=c, lw=1.4, ls="--", label=f"gas of the old walls: {name}")
+line, best, settled = fill_and_activate(y, ACTIVATED)
+x = (y / line)[~fit & settled]
+print(f"{'':41}   {'none, getters fill':20}{best[0]:8.2f}{np.median(x):10.2f}  "
+      "({:.2f} to {:.2f})".format(*np.percentile(x, [2.5, 97.5]))
+      + f"   s0 {best[1]:.2g}, capacity {best[2]:.2g}")
+a.plot(q[fit], line[fit], color="#2a9d5c", lw=1.4)
+a.plot(q[~fit], line[~fit], color="#2a9d5c", lw=1.4, ls="--", label="none, and getters that fill")
+a.axhline(last, color=MUTED, lw=1.2, ls=":", label="before the stop")
+for k, x in enumerate(ACTIVATED):
+    a.axvline(x, color=MUTED, lw=1, alpha=0.6, zorder=0, label=None if k else "getters activated")
+a.set_xscale("log")
+a.set_yscale("log")
+a.yaxis.set_minor_formatter(NullFormatter())
+a.set_title(f"{g}, bellows replaced", fontsize=9, loc="left")
+style(a, "beam dose since the winter stop [A h]; fit to 600, then forecast (dashed)",
+      "reading per current [Pa/A]")
+a.legend(frameon=True, framealpha=1, edgecolor="none", fontsize=8)
 fig.savefig(out / "superkekb_bellows.png", dpi=130)

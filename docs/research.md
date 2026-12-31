@@ -168,7 +168,7 @@ set free by the heating is left out, so readings soon after an activation lie ab
 constant; take intervals in which the speed changes little. In one cell the result agrees with the exact solution to
 10⁻³ (1000 intervals, `tests/test_research.py`).
 
-[Three gauges of SuperKEKB](results/superkekb.md#bellows-replaced-in-the-winter-stop) show what it can do and what not.
+[A gauge of SuperKEKB](results/superkekb.md#a-bellows-replaced-in-the-winter-stop) shows it at work.
 
 The pressure is the steady one for the mean yield of each interval; a pump-down is not included.
 
