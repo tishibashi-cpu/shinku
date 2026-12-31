@@ -36,6 +36,7 @@ from shinku.kiryu.conductance import (  # noqa: E402
 from shinku.kiryu.gas import Adsorption, Diffusion, PowerLaw, bake, mean_speed  # noqa: E402
 from shinku.kiryu.line import Line  # noqa: E402
 from shinku.kiryu.model import Model, write_profile  # noqa: E402
+from shinku.kiryu.port import Port  # noqa: E402
 from shinku.kiryu.pumpdown import pump_down  # noqa: E402
 from shinku.kiryu.pumpdown import volume as inside  # noqa: E402
 from shinku.kiryu.solve import view  # noqa: E402
@@ -174,6 +175,108 @@ def test_no_pump_same_pressure_and_obstacle():
     assert r.wall() == pytest.approx(np.full(len(m.patches), 0.01), rel=1e-3)
     assert ch.depth([(0, 0, 0), (0.1, 0, 0), (0.2, 0, 0)])[1] > 0
     assert np.all(ch.depth([(0, 0, 0), (0.2, 0, 0)]) < 0)
+
+
+def walls(chamber, n=100, seed=2):
+    """Area by tag that is left of the walls, from many points on every triangle."""
+    p = Model(chamber, 0.05, 2).patches
+    a = np.sort(np.random.default_rng(seed).random((n * len(p.corners), 2)), axis=1)
+    b = np.column_stack([a[:, 0], a[:, 1] - a[:, 0], 1 - a[:, 1]])
+    ok = p.valid(np.repeat(np.arange(len(p.corners)), n), b).reshape(-1, n).mean(axis=1)
+    return {t: float((p.tri_area * ok)[p.tag == i].sum()) for t, i in p.scene.tags.items()}
+
+
+def _near(x):
+    return pytest.approx(x, rel=5e-3, abs=1e-5)
+
+
+def test_walls_in_the_same_plane_count_once():
+    near = _near
+    a, b = ("a", (0.2, 0.2, 0.4)), ("b", (0.4, 0.2, 0.2), (0.2, 0, 0.1))
+    # b crosses a; its top, bottom and one side lie on those of a
+    q = walls(Chamber().box(*a).box(*b))
+    assert q == {"a": near(0.36), "b": near(0.28)}
+    q = walls(Chamber().box(*b).box(*a))
+    assert q == {"a": near(0.30), "b": near(0.34)}
+    # three times the same box: the first stays
+    ch = Chamber()
+    for name in "abc":
+        ch.box(name, (0.2, 0.2, 0.2))
+    assert walls(ch) == {"a": near(0.24), "b": 0, "c": 0}
+    # a tag of its own goes before the order: an end, and a mark
+    ch = Chamber().pipe("main", 0.1, 0.4).pipe("side", 0.04, 0.4, start=(0.01, 0, 0),
+                                               ends=("in", None))
+    end = 48 / 2 * np.sin(2 * np.pi / 48) * 0.02**2
+    assert walls(ch)["in"] == near(end)
+    ch = Chamber().box("a", (0.2, 0.2, 0.2)).box("b", (0.2, 0.1, 0.2))
+    ch.mark("spot", (0.1, 0, 0), (0.02, 0.1, 0.2), of="b")
+    q = walls(ch)
+    assert q == {"a": near(0.24 - 0.1 * 0.2), "b": near(0), "spot": near(0.02)}
+    # volumes that only touch stay apart: both sides of the wall between them count
+    q = walls(Chamber().box("a", (0.2, 0.2, 0.2)).box("b", (0.2, 0.2, 0.2), (0, 0, 0.2)))
+    assert q == {"a": near(0.24), "b": near(0.24)}
+
+
+def test_obstacles_on_walls():
+    room, near = (0.4, 0.4, 0.4), _near
+    block = (0.1, 0.1, 0.1)
+    # on the floor: neither its bottom nor the floor below it meets gas
+    ch = Chamber().box("room", room).box("block", block, (0, -0.15, 0), solid=True)
+    assert walls(ch) == {"room": near(0.95), "block": near(0.05)}
+    # sunk into the floor up to its top: only the floor is left
+    ch = Chamber().box("room", room).box("block", block, (0, -0.25, 0), solid=True)
+    assert walls(ch) == {"room": near(0.96), "block": 0}
+    # two on each other
+    ch = Chamber().box("room", room).box("one", block, (0, -0.05, 0), solid=True)
+    ch.box("two", block, (0, 0.05, 0), solid=True)
+    assert walls(ch) == {"room": near(0.96), "one": near(0.05), "two": near(0.05)}
+    # on the wall, where a branch opens: its face towards the branch is free
+    ch = Chamber().box("room", room).box("branch", (0.2, 0.2, 0.2), (0, 0, 0.25))
+    ch.box("block", block, (0, 0, 0.15), solid=True)
+    assert walls(ch)["block"] == near(0.06)
+
+
+def test_rays_on_walls_in_the_same_plane():
+    """Every hit belongs to the wall that stays, and the pressure without a pump is even."""
+    ch = Chamber().box("a", (0.2, 0.2, 0.4)).box("b", (0.4, 0.2, 0.2), (0.2, 0, 0.1))
+    ch.box("c", (0.2, 0.1, 0.4))
+    m = Model(ch, 0.05, 1024)
+    assert m.exchange.lost == 0 and m.area("c") < 1e-5
+    assert m.area("a") == pytest.approx(0.36, rel=0.01)
+    rng = np.random.default_rng(3)
+    d = rng.normal(size=(20_000, 3))
+    sc = m.patches.scene
+    h = sc.trace(np.zeros((len(d), 3)) + [0.01, 0.02, 0.03], d)
+    names = {i: t for t, i in sc.tags.items()}
+    assert {names[t] for t in np.unique(h.tag)} == {"a", "b"}
+    assert np.all((h.tag == sc.tags["a"]) == (h.object == 0))
+    m.pump("all", "a", speed={"N2": 1e-4}).leak("q", {"N2": 1e-6}, tag="b")
+    assert m.solve().wall()[m.exchange.area > 0] == pytest.approx(0.01, rel=2e-3)
+
+
+def test_openings_that_another_part_hides():
+    # bars across the whole length of a slit leave ten ducts
+    bars = Chamber().pipe("slit", rectangle(0.03, 0.001), 0.001, ends=("in", "out"))
+    for i in range(10):
+        bars.box(f"bar {i}", (0.002, 0.0012, 0.001), (-0.0135 + 0.003 * i, 0, 0.0005), solid=True)
+    r = conductance(bars, "in", "out", gases=["N2"], n=40_000)
+    assert r.lost == 0 and r.area == pytest.approx(1e-5, rel=0.01)
+    one = conductance(Chamber().pipe("a", rectangle(0.001, 0.001), 0.001, ends=("in", "out")),
+                      "in", "out", gases=["N2"], n=40_000)
+    # two of the eleven are half as wide
+    half = conductance(Chamber().pipe("a", rectangle(0.0005, 0.001), 0.001, ends=("in", "out")),
+                       "in", "out", gases=["N2"], n=40_000)
+    assert r.value["N2"] == pytest.approx(9 * one.value["N2"] + 2 * half.value["N2"], rel=0.025)
+    # a pump of which half is hidden: the speed belongs to the half that is left
+    ch = Chamber().box("room", (0.2, 0.2, 0.2)).pipe("leg", rectangle(0.1, 0.2), 0.2,
+                                                    start=(0.1, 0, 0), ends=(None, "pump"))
+    ch.box("lid", (0.05, 0.2, 0.05), (0.125, 0, 0.2), solid=True)
+    port = Port(ch.scene(), speeds={"pump": {"N2": 0.1}}, opening="room")
+    assert port.area("pump") == pytest.approx(0.01, rel=0.01)
+    assert port.sticking("N2")["pump"] == pytest.approx(0.1 / aperture(0.01), rel=0.01)
+    with pytest.raises(ValueError, match="hidden"):
+        conductance(Chamber().box("a", (0.2, 0.2, 0.2)).pipe("b", 0.05, 0.05, ends=("in", "out")),
+                    "in", "a", gases=["N2"], n=100)
 
 
 def test_speed_behind_a_pipe():

@@ -46,8 +46,11 @@ Unknown entries are errors.
 
 A shape is a diameter, or `{rectangle = [w, h]}`, `{ellipse = [w, h]}`, `{racetrack = [w, h]}`,
 `{polygon = [[x, y], ...]}` (seen from the origin). Parts that overlap become one volume: start
-a branch inside the pipe it leaves. Every surface carries the name of its part as tag, end
-faces the names given in `ends`.
+a branch inside the pipe it leaves. Where walls of two parts lie on each other in the same plane, for example the ends of
+two boxes of the same length, they count once, with the tag of an end or a mark if one has it, otherwise as a
+wall of the part named first. An obstacle may stand on a wall; there is no gas below it.
+
+Every surface carries the name of its part as tag, end faces the names given in `ends`.
 
 ## Units
 

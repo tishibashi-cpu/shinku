@@ -77,7 +77,7 @@ class Conductance:
 def conductance(chamber, inlet, outlet, gases=("H2", "N2", "CO", "CO2"), n=200_000,
                 temperature=293.15, seed=1) -> Conductance:
     """Between two surfaces of a ``Chamber`` (or a ``Scene`` whose normals point to the
-    gas), by their tags. They must be whole: not partly inside another part."""
+    gas), by their tags. What another part hides of them does not count."""
     r = speed_at(chamber, inlet, pumps={outlet: 1.0}, gases=gases, n=n, temperature=temperature,
                  seed=seed)
     return Conductance(r.speed, r.error, next(iter(r.pumped.values())), r.openings, r.lost)

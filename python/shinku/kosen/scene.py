@@ -272,7 +272,16 @@ class Scene:
                 m = np.nonzero(np.isin(r[1][i], objs))[0]
                 if len(m):
                     j = i[m]
-                    bad[m[test(self, r[1][j], r[2][j], r[4][j], r[5][j])]] = True
+                    if not hasattr(test, "look"):
+                        bad[m[test(self, r[1][j], r[2][j], r[4][j], r[5][j])]] = True
+                        continue
+                    # walls that lie on each other: the hit belongs to the one that stays
+                    no, (rows, obj, prim, u, v) = test.look(self, r[1][j], r[2][j], r[4][j], r[5][j])
+                    bad[m[no]] = True
+                    j = j[rows]
+                    r[1][j], r[2][j], r[4][j], r[5][j] = obj, prim, u, v
+                    for k in np.unique(obj):
+                        r[3][j[obj == k]] = self.parts[self.objects[k][1]][2][prim[obj == k]]
             i = i[bad]
             if len(i) == 0:
                 break
