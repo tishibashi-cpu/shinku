@@ -249,6 +249,12 @@ class Port:
     def speed(self, gases=("H2", "CO", "CO2", "CH4"), n=200_000, temperature=293.15,
               seed=1) -> PortSpeed:
         """Effective speeds. n: number of molecules."""
+        return self._follow(gases, n, temperature, seed)[0]
+
+    def _follow(self, gases, n, temperature, seed, catch=None):
+        """``PortSpeed``, and where and in what direction molecules arrived at the surface with the
+        tag ``catch``: position, direction, cosine of the angle to its normal, and the weight per
+        molecule that entered (of the first gas)."""
         gases = [gases] if isinstance(gases, str) else list(gases)
         sc, rng = self.scene, np.random.default_rng(seed)
         keep = np.zeros((max(sc.tags.values()) + 1, len(gases)))
@@ -274,6 +280,7 @@ class Port:
         normal, w, own = nor[k], np.ones((n, len(gases))), np.arange(n)
         got = np.zeros((n, len(gases)))
         lost = hits = 0
+        caught = []
         while len(x):
             d = _cosine(normal, rng.random(len(x)), rng.random(len(x)))
             h = sc.trace(x + 1e-9 * normal, d)
@@ -284,6 +291,10 @@ class Port:
             x = x[go] + 1e-9 * normal[go] + h.t[go, None] * d[go]
             normal, w, own, s = h.normal[go], w[go], own[go], keep[h.tag[go]]
             got[own] += w * s
+            if catch is not None:
+                m = h.tag[go] == sc.tags[catch]
+                e = d[go][m]
+                caught.append((x[m], e, -np.einsum("ij,ij->i", e, normal[m]), (w * s)[m, 0] / n))
             w = w * (1 - s)
             # molecules of little weight: most are dropped, the others count for them
             top = w.max(axis=1, initial=0.0)
@@ -297,7 +308,11 @@ class Port:
                           stacklevel=2)
         full = {g: area * mean_speed(g, temperature) / 4 for g in gases}
         part, err = got.mean(axis=0), got.std(axis=0) / np.sqrt(n)
-        return PortSpeed({g: float(full[g] * p) for g, p in zip(gases, part)},
-                         {g: float(full[g] * p) for g, p in zip(gases, err)},
-                         {g: float(p) for g, p in zip(gases, part)},
-                         float(area), float(lost / n), float(hits / n))
+        r = PortSpeed({g: float(full[g] * p) for g, p in zip(gases, part)},
+                      {g: float(full[g] * p) for g, p in zip(gases, err)},
+                      {g: float(p) for g, p in zip(gases, part)},
+                      float(area), float(lost / n), float(hits / n))
+        if catch is None:
+            return r, None
+        empty = (np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0), np.zeros(0))
+        return r, tuple(np.concatenate(q) for q in zip(empty, *caught))

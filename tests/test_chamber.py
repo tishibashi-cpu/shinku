@@ -24,16 +24,19 @@ from shinku.kiryu.chamber import (  # noqa: E402
 from shinku.kiryu.cli import main  # noqa: E402
 from shinku.kiryu.conductance import (  # noqa: E402
     aperture,
+    beam,
     conductance,
     duct,
     effective_speed,
     speed_at,
     tube,
+    tube_intensity,
     tube_transmission,
 )
 from shinku.kiryu.gas import mean_speed  # noqa: E402
 from shinku.kiryu.line import Line  # noqa: E402
 from shinku.kiryu.model import Model, write_profile  # noqa: E402
+from shinku.kiryu.solve import view  # noqa: E402
 
 
 def volume(v, f):
@@ -361,3 +364,103 @@ def test_example_of_the_cavity(tmp_path):
         assert w[0] == pytest.approx(s / (s + (1 - s) / 2), rel=0.1)         # shallow: 0.25 d
         assert max(w) < 1
     assert rows[1][7] == pytest.approx(rows[1][8], rel=0.15)                    # s = 0.01, 16 d
+
+
+def test_beam_from_a_tube():
+    # the formula summed over all directions is the transmission, for every length
+    for q in (0.3, 1, 4, 20):
+        t = np.unique(np.r_[np.linspace(0, np.pi / 2, 20001), np.arctan(1 / q)])
+        total = trapezoid(2 * np.sin(t) * tube_intensity(np.degrees(t), q, 1), t)
+        assert total == pytest.approx(tube_transmission(q, 1), rel=1e-5)
+        assert tube_intensity(0, q, 1) == pytest.approx(1)
+    b = beam(Chamber(180).pipe("w", 0.01, 0.02, ends=("in", "out")), "in", "out", n=60_000)
+    assert b.transmission == pytest.approx(tube_transmission(2, 1), abs=0.01)
+    a, j, e = b.intensity([0, 10, 20, 30, 45, 60, 75, 90])
+    assert np.all(np.abs(j - tube_intensity(a, 2, 1)) < 4 * e + 0.01)
+    np.testing.assert_allclose(np.linalg.norm(b.direction, axis=1), 1)
+    assert np.all(b.position[:, 2] == pytest.approx(0.02))
+    assert b.share(90)[0] == 1 and b.share(10)[0] > 2 * np.sin(np.radians(10)) ** 2
+    # a thin opening: the cosine law
+    b = beam(Chamber(180).pipe("w", 0.01, 1e-5, ends=("in", "out")), "in", "out", n=60_000)
+    a, j, e = b.intensity([0, 20, 40, 60, 90])
+    assert np.all(np.abs(j - np.cos(np.radians(a))) < 4 * e + 0.005)
+
+
+def test_walls_at_different_temperatures():
+    def model(cold=None):
+        ch = Chamber(24).pipe("warm", 0.1, 0.1, ends=("pump", None))
+        ch.pipe("tube", 0.04, 0.06, after="warm").pipe("cold", 0.1, 0.1, after="tube")
+        m = Model(ch, 0.02, n_rays=256)
+        if cold:
+            m.wall_temperature({"cold": cold})
+        # source and pump at the same place: no net flow
+        return m.pump("p", "pump", speed={"H2": 1e-4}).leak("gas", {"H2": 1e-6}, tag="pump")
+
+    middle = [[0, 0, 0.21]]
+    r, one, same = model(77).solve(), model().solve(), model(293.15).solve()
+    p, tag = r.model.patches, r.model.patches.scene.tags
+    k = (p.patch_tag == tag["cold"]) & (r.model.exchange.area > 0)
+    warm = r.wall()[p.patch_tag == tag["warm"]].mean()
+    np.testing.assert_allclose(r.wall()[k] / warm, np.sqrt(77 / 293.15), rtol=1e-3)
+    # a gauge at room temperature reads the same everywhere
+    np.testing.assert_allclose(r["H2"].gauge_pressure()[k], warm, rtol=1e-3)
+    # inside: warm molecules come through the mouth of the tube, the part f of all directions
+    n = r.density_at(middle)["H2"][0]
+    f, hot = (1 - 0.05 / np.hypot(0.05, 0.02)) / 2, np.sqrt(293.15 / 77)
+    want = (1 + f * (hot - 1)) / (1 + f * (1 / hot - 1))
+    assert r.at(middle)["H2"][0] / (n * 1.380649e-23 * 77) == pytest.approx(want, abs=0.01)
+    np.testing.assert_allclose(r.on_curve(np.array([[0, 0, 0.2], *middle])).density["H2"][1], n,
+                               rtol=5e-3)
+    assert "cold 77 K" in r.report() and "another temperature" not in one.report()
+    # one temperature: as before
+    np.testing.assert_allclose(same.wall(), one.wall(), rtol=1e-12)
+    np.testing.assert_allclose(same.at(middle)["H2"], one.at(middle)["H2"], rtol=1e-12)
+    # the response stays that of the solution
+    kiryu = r.model.kiryu
+    v = view(p, np.array(middle), 512)
+    q = r["H2"].source
+    assert kiryu.response(v, "H2") @ q == pytest.approx(r["H2"].pressure_at(v), rel=1e-6)
+    with pytest.raises(ValueError, match="above 0"):
+        r.model.wall_temperature({"cold": 0})
+    with pytest.raises(KeyError):
+        r.model.wall_temperature({"cool": 77})
+
+
+def test_wall_temperature_in_the_input_file(tmp_path, capsys):
+    f = tmp_path / "c.toml"
+    text = """
+        [model]
+        size = 0.02
+        rays = 128
+        [[part]]
+        name = "main"
+        shape = 0.1
+        length = 0.2
+        ends = ["pump", "far"]
+        [[pump]]
+        tag = "pump"
+        speed = {N2 = 0.01}
+        [[gas]]
+        tag = "main"
+        rate = {N2 = 1e-8}
+        [wall_temperature]
+        """
+    f.write_text(text + "far = 20\n")
+    assert main([str(f), "-o", str(tmp_path / "out")]) == 0
+    assert "far 20 K" in (tmp_path / "out" / "report.txt").read_text()
+    for bad in ("far = -5", "nowhere = 20", 'far = "cold"'):
+        f.write_text(text + bad + "\n")
+        assert main([str(f), "-o", str(tmp_path / "out")]) == 1
+        assert "wall_temperature" in capsys.readouterr().err
+
+
+def test_example_of_beaming(tmp_path):
+    text = example("beaming", tmp_path, 10000)
+    for j, e, theory in re.findall(r"deg (\S+) \+- (\S+) \(formula (\S+)\)", text):
+        assert abs(float(j) - float(theory)) < 5 * float(e) + 0.02
+
+
+def test_example_of_transpiration(tmp_path):
+    text = example("transpiration", tmp_path, 128)
+    ratio = [float(x) for x in re.findall(r"on the wall (\S+),", text)]
+    assert ratio == pytest.approx([np.sqrt(77 / 293.15)] * 2, abs=2e-3)

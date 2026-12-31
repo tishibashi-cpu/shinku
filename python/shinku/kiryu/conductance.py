@@ -83,6 +83,67 @@ def conductance(chamber, inlet, outlet, gases=("H2", "N2", "CO", "CO2"), n=200_0
     return Conductance(r.speed, r.error, next(iter(r.pumped.values())), r.openings, r.lost)
 
 
+@dataclass
+class Beam:
+    """Result of ``beam``: the molecules that left through the outlet. The numbers do not depend
+    on the gas or its temperature."""
+
+    position: np.ndarray    # (n, 3) on the outlet [m]
+    direction: np.ndarray   # (n, 3), unit vectors
+    cosine: np.ndarray      # of the angle to the normal of the outlet
+    entered: int            # molecules that entered; each counts 1 / entered
+
+    @property
+    def transmission(self):
+        """Part of the molecules that gets through."""
+        return len(self.cosine) / self.entered
+
+    def share(self, angle):
+        """Part of the molecules leaving that goes within an angle [deg] of the normal, and its
+        standard error. Behind a thin opening it is sin(angle)^2."""
+        p = float(np.mean(self.cosine >= np.cos(np.radians(angle)))) if len(self.cosine) else np.nan
+        return p, float(np.sqrt(p * (1 - p) / max(len(self.cosine), 1)))
+
+    def intensity(self, edges=None):
+        """(angle [deg], intensity, standard error) between the ``edges`` [deg]. The intensity is
+        the number of molecules per solid angle, relative to that on the axis of a thin opening
+        of the size of the inlet: behind such an opening it is cos(angle). The angle is that at
+        which cos(angle)^2 is halfway between the edges."""
+        e = np.linspace(0, 90, 19) if edges is None else np.asarray(edges, dtype=float)
+        c2 = np.cos(np.radians(e)) ** 2
+        middle = np.sqrt((c2[1:] + c2[:-1]) / 2)
+        k = np.histogram(np.degrees(np.arccos(np.clip(self.cosine, -1, 1))), e)[0]
+        # behind a thin opening the part between the edges is the difference of cos^2
+        f = middle / (c2[:-1] - c2[1:]) / self.entered
+        return np.degrees(np.arccos(middle)), k * f, np.sqrt(k * (1 - k / self.entered)) * f
+
+
+def beam(chamber, inlet, outlet, n=200_000, seed=1) -> Beam:
+    """Directions in which molecules leave a tube, or any ``Chamber``: they enter the surface
+    ``inlet`` with the cosine distribution and are followed until they reach ``outlet`` or come back
+    (surfaces as in ``conductance``). A long tube sends its gas forward."""
+    scene = chamber.scene() if isinstance(chamber, Chamber) else chamber
+    x, d, c, _ = Port(scene, {outlet: 1.0}, opening=inlet)._follow("N2", n, 293.15, seed, outlet)[1]
+    return Beam(x, d, c, int(n))
+
+
+def tube_intensity(angle, length, diameter):
+    """The intensity of ``Beam.intensity`` behind a round tube, for angles [deg] to its axis:
+    P. Clausing's formula, Z. Phys. 66, 471 (1930). The gas arriving at the wall is taken to fall
+    linearly along the tube. On the axis it is 1 for every length."""
+    t = np.radians(np.asarray(angle, dtype=float))
+    b = float(diameter) / float(length)
+    r = np.sqrt(1 + b * b)
+    a = 0.5 - (1 - 2 * b**3 + (2 * b * b - 1) * r) / (3 * b * b * (r - b * b * np.arcsinh(1 / b)))
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        q = np.tan(t) / b
+        p = np.clip(q, 1e-12, 1)
+        near = (1 - a) * (np.arccos(p) - p * np.sqrt(1 - p * p)) \
+            + 2 / (3 * p) * (1 - 2 * a) * (1 - (1 - p * p) ** 1.5)
+        far = 2 / (3 * np.maximum(q, 1)) * (1 - 2 * a)
+    return np.cos(t) * (a + 2 / np.pi * np.where(q < 1, near, far))
+
+
 def speed_at(chamber, inlet, pumps=None, speeds=None, gases=("H2", "N2", "CO", "CO2"),
              n=200_000, temperature=293.15, seed=1) -> PortSpeed:
     """Effective speed at a surface ``inlet`` of the pumps behind it, from the

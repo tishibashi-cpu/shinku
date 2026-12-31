@@ -23,9 +23,11 @@ def molar_mass(gas) -> float:
 
 
 def mean_speed(gas, temperature: float = 293.15) -> float:
-    """Mean speed sqrt(8 k T / (pi m)) of the molecules [m/s]."""
+    """Mean speed sqrt(8 k T / (pi m)) of the molecules [m/s]; an array for an array of
+    temperatures [K]."""
     m = molar_mass(gas) * 1e-3 / AVOGADRO
-    return math.sqrt(8 * K_BOLTZMANN * temperature / (math.pi * m))
+    v = np.sqrt(8 * K_BOLTZMANN * np.asarray(temperature, dtype=float) / (math.pi * m))
+    return float(v) if v.ndim == 0 else v
 
 
 @dataclass(frozen=True)

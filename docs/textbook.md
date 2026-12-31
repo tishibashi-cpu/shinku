@@ -14,6 +14,8 @@ python3 examples/chamber/orifice.py figures
 python3 examples/chamber/series.py figures
 python3 examples/chamber/test_dome.py figures
 python3 examples/chamber/cavity.py figures
+python3 examples/chamber/beaming.py figures
+python3 examples/chamber/transpiration.py figures
 ```
 
 All are for free molecular flow, with molecules that leave the wall with the cosine distribution. How a chamber is described
@@ -115,6 +117,47 @@ chances before it finds the way out. `cavity.py` calculates the sticking of a ro
   times for 0.01, but only 1.2 times for 0.7. No surface can pump more than all that arrives.
 - **Not included:** the larger area also holds more gas before it is full, and may give off more.
 
-## Reference
+## The beam from a tube
 
+Gas that leaves a thin opening goes in all directions, with the cosine distribution. A tube lets the molecules that fly
+along its axis pass and turns most of the others back. `beaming.py` records the directions behind tubes with
+`conductance.beam`.
+
+![Molecules per solid angle behind tubes of three lengths, and the part of the gas within an angle](img/beaming.png)
+
+*Left: molecules per solid angle for the same gas entering; points: calculated, with statistical errors. Right: part of the leaving gas within an
+angle of the axis.*
+
+- **On the axis** the intensity is the same for every length: molecules that fly straight never meet the wall. All other
+  directions become weaker, so the same beam costs less gas. Behind a tube of 10 diameters 11% of the gas arrives, with the full
+  intensity on the axis.
+- **Part of the gas in the beam.** Within 10° of the axis are 3.0% of the gas from a thin opening, 7.2% from a tube of 2 and
+  11.6 ± 0.2% from one of 10 diameters. Even a long tube sends most of its gas elsewhere.
+- **Theory.** Clausing's formula (`conductance.tube_intensity`, Clausing 1930) agrees with the points within the statistics or, at 10
+  diameters, within a few percent. Summed over all directions it gives Berman's transmission.
+- **Where it matters.** The gas does not forget its direction behind a tube. That is the reason why conductances in series do not
+  simply add up (above), and why a gas inlet must not point at the pump of a test dome.
+
+## Vessels at different temperatures
+
+Two vessels joined by a tube, one at 293 K, the other at 77 K. The flow stops when as many molecules go one way as the other,
+and that number is proportional to $p/\sqrt{T}$. At equal pressure gas would still flow, from the cold to the warm side. At rest
+
+$$ \frac{p_1}{p_2} = \sqrt{\frac{T_1}{T_2}} , \qquad \frac{n_1}{n_2} = \sqrt{\frac{T_2}{T_1}} , $$
+
+which is called thermal transpiration. `transpiration.py` gives parts of a chamber their own temperature
+(`Model.wall_temperature`).
+
+![Pressure and density along the axis through both vessels and the tube, for two temperature profiles of the tube](img/transpiration.png)
+
+- **The ratio** does not depend on how the temperature falls along the tube: on the wall of the vessels it is 0.5125 for a step as for an even
+  fall, the same as the theory. On the axis of the cold vessel it is about 1% higher, because some of the molecules there come
+  straight from the warmer tube.
+- **Gauges.** A gauge at room temperature on a cold vessel reads too much. The pressure in the vessel is $\sqrt{T/293\,\mathrm{K}}$ times the reading, 0.51 at 77 K and
+  0.12 at 4.5 K. What counts for the scattering of a beam is the density. It is 1.95 and 8.1 times that of the gas in the gauge.
+- **Assumed:** molecules leave a wall with its temperature. In reality light gases do not adapt fully at one hit.
+
+## References
+
+- P. Clausing, Z. Phys. 66, 471 (1930): directions of the molecules behind a tube.
 - C. W. Oatley, Br. J. Appl. Phys. 8, 15 (1957), [doi:10.1088/0508-3443/8/1/305](https://doi.org/10.1088/0508-3443/8/1/305): composite systems at very low pressure.

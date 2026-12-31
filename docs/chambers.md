@@ -38,6 +38,7 @@ Unknown entries are errors.
 | `[[gas]]` | `tag`, or `center` and `radius`; `rate` [Pa m^3/(s m^2)] or `total` [Pa m^3/s] by gas; `name`; for a warm surface `energy` [kJ/mol] of desorption, `temperature` [K] and `reference` [K] of the rate (default: that of the model) |
 | `[[line]]` | `name`, `from`, `to`, `n`: pressure along a straight line |
 | `[[curve]]` | `name`, `points = [[x, y, z], ...]` or `file` (x, y, z in columns), `n` or `step`, `smooth`: pressure along straight pieces from point to point, or (`smooth = true`) a smooth curve through them |
+| `[wall_temperature]` | `tag = K` for every surface that is colder or warmer than `temperature` in `[model]`, for example `shield = 77` |
 | `[[conductance]]` | `from`, `to` (tags), `gases`, `n` molecules |
 | `[[speed]]` | `at` (tag of an opening), `gases`, `n`: speed of all pumps seen from there |
 
@@ -93,6 +94,17 @@ from 0 to 1 that returns a point; it may be closed. `on_curve` also takes any po
 Figures (`shinku.kiryu.plots`): `plot_pressure`, `plot_wall` (3D), `plot_balance`,
 `plot_speeds`, and `plot_wall_map` for long chambers.
 
+## Walls at different temperatures
+
+`m.wall_temperature({"shield": 77, "bore": 4.5})` gives surfaces, by their tags, a temperature of their own. Molecules leave a surface
+with its temperature. The balance counts molecules and stays the same; pressures and densities follow from the temperatures:
+
+- `r.wall()` is the pressure of a gas at the temperature of each cell, `r.at` and `r.on_curve` add up what comes from all
+  directions. `r.density_at(points)` and `r.on_curve(c).density` give molecules per volume, which is what scatters a beam.
+- `r["H2"].gauge_pressure(293.15)` is the reading of a gauge at that temperature joined to the wall by a small opening, for every cell.
+- Speeds of pumps and gas loads in Pa m³/s refer to the `temperature` of the model, whatever the surface. How much a cold
+  surface pumps is not calculated: give its `sticking`.
+
 ## Conductance and effective speed
 
 `shinku.kiryu.conductance`:
@@ -102,6 +114,8 @@ Figures (`shinku.kiryu.plots`): `plot_pressure`, `plot_wall` (3D), `plot_balance
 | `aperture`, `tube` | formulas: thin opening; round tube of any length (Berman 1965) |
 | `duct(shape)` | conductance times length of a long duct of any section |
 | `conductance(chamber, inlet, outlet)` | any chamber between two of its surfaces, by following molecules |
+| `beam(chamber, inlet, outlet)` | directions of the molecules that leave: `intensity()` by angle, `share(angle)` |
+| `tube_intensity(angle, length, diameter)` | the same behind a round tube, by formula (Clausing 1930) |
 | `speed_at(chamber, opening, pumps, speeds)` | speed of the pumps as seen from an opening |
 | `series`, `effective_speed` | $1/S = 1/S_0 + 1/C_1 + \dots$, an estimate |
 
@@ -117,8 +131,7 @@ strong pump results carry the uncertainty of what the catalogue speed means.
 
 `shinku.kiryu.line.Line` solves long lines in one dimension from `duct`, in milliseconds.
 
-Four examples from the textbook, an orifice, conductances in series, the measurement of a pumping speed and a
-pumping surface with holes, are in [textbook.md](textbook.md).
+Examples from the textbook, from the orifice to vessels at different temperatures, are in [textbook.md](textbook.md).
 
 ## Accuracy
 
@@ -137,9 +150,11 @@ pumping surface with holes, are in [textbook.md](textbook.md).
   against 0.599 +- 0.001, pressure at five points within 0.4%, with cells of a quarter of the
   radius of the pipe.
 - Without a pump the pressure is the same everywhere, also around an obstacle.
+- Two vessels at 293 K and 77 K without flow between them: pressures in the ratio of the square roots of the temperatures.
+- Directions behind tubes of 0.5 to 10 diameters against the formula of Clausing.
 
 ## Limits
 
 Free molecular flow (mean free path much longer than the chamber: below about 1e-3 Pa for
-0.1 m to 1 m), steady state, diffuse re-emission, one temperature. No thin walls without
+0.1 m to 1 m), steady state, diffuse re-emission. No thin walls without
 thickness, no perforated plates inside a chamber (use a port).

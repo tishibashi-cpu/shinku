@@ -64,6 +64,14 @@ class Model:
         self.kiryu.add_pump(name, self._where(tag, center, radius), speed, sticking)
         return self
 
+    def wall_temperature(self, temperatures):
+        """Surfaces that are colder or warmer than the rest: {tag: K}. Molecules leave them with
+        their temperature. Speeds of pumps and gas loads [Pa m^3/s] still refer to the
+        ``temperature`` of the model, whatever the surface."""
+        for tag, t in temperatures.items():
+            self.kiryu.set_temperature(self.patches.select(tag), t)
+        return self
+
     def _spread(self, name, k, per_area, total):
         a = self.kiryu.strip_area[k]
         cell = np.bincount(self.patches.strip_patch[k], weights=a, minlength=len(self.patches))
@@ -117,20 +125,29 @@ class Result:
 
     def at(self, points, n_rays=4096) -> dict:
         """Pressure at points inside [Pa], {gas: values, "total": values}."""
+        r = {g: q[0] for g, q in self._at(points, n_rays).items()}
+        r["total"] = sum(r.values())
+        return r
+
+    def density_at(self, points, n_rays=4096) -> dict:
+        """Molecules per volume at points inside [1/m^3], {gas: values}."""
+        return {g: q[1] for g, q in self._at(points, n_rays).items()}
+
+    def _at(self, points, n_rays):
+        """Pressure and density at points, {gas: (2, n)}."""
         points = np.atleast_2d(np.asarray(points, dtype=float))
         ch = self.model.chamber
         if isinstance(ch, Chamber) and ch.bodies and len(ch.bodies) == len(ch._mesh):
             out = ch.depth(points) <= 0
             if out.any():
-                warnings.warn(f"{out.sum()} points are not inside the chamber: nan", stacklevel=2)
+                warnings.warn(f"{out.sum()} points are not inside the chamber: nan", stacklevel=3)
         else:
             out = np.zeros(len(points), dtype=bool)
-        r = {g: np.full(len(points), np.nan) for g in self.gases}
+        r = {g: np.full((2, len(points)), np.nan) for g in self.gases}
         if not out.all():
             v = view(self.model.patches, points[~out], n_rays)
             for g, s in self.gases.items():
-                r[g][~out] = s.pressure_at(v)
-        r["total"] = sum(r.values())
+                r[g][:, ~out] = s.pressure_at(v), s.density_at(v)
         return r
 
     def along(self, start, end, n=101, n_rays=4096) -> dict:
@@ -143,9 +160,11 @@ class Result:
         """Pressure along a ``profile.curve``, or at points (n, 3) in order. Points that
         are not inside the chamber: nan."""
         points, s = _places(points)
-        r = self.at(points, n_rays)
-        r.pop("total")
-        return Profile(s, r, self.model.temperature, points)
+        both = self._at(points, n_rays)
+        r = Profile(s, {g: q[0] for g, q in both.items()}, self.model.temperature, points)
+        if self.model.kiryu.wall is not None:
+            r.counted = {g: q[1] for g, q in both.items()}
+        return r
 
     def balance(self) -> list:
         """Rows (gas, "pump" or "source", name, Pa m^3/s, share)."""
@@ -171,6 +190,12 @@ class Result:
                        f"{p[seen].max():12.3e}")
         out += ["", f"{'gas':6}{'':8}{'name':28}{'Pa m^3/s':>12}{'share':>9}"]
         out += [f"{g:6}{k:8}{n:28}{q:12.3e}{100 * f:8.1f}%" for g, k, n, q, f in self.balance()]
+        wall = self.model.kiryu.wall
+        if wall is not None:
+            p = self.model.patches
+            out += ["", "walls at another temperature: " + ", ".join(
+                f"{n} {wall[p.patch_tag == i][0]:g} K" for n, i in p.scene.tags.items()
+                if np.any(wall[p.patch_tag == i] != self.model.temperature))]
         return "\n".join(out)
 
     # ---- files

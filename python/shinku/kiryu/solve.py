@@ -13,6 +13,14 @@ rates, pumping speeds and pressures.
 Pressures are those of a gas at the temperature of the wall with the density found:
 p = 4 k T x / v on the wall. At a point inside, the density is the mean over all
 directions of 4 J / v, J being what leaves the wall seen in that direction per area.
+
+Walls of different temperature (``Kiryu.set_temperature``): the balance above counts
+molecules and holds unchanged. Molecules leave a wall with its temperature (full
+accommodation), so only v and T in the conversions are those of the wall: 4 k T x / v
+at a patch is the pressure of a gas at the temperature of that patch, and inside the
+sum over the directions takes v, and T for the pressure, of the wall seen there. Two
+closed volumes joined by a tube then have pressures in the ratio of the square roots
+of their temperatures (thermal transpiration).
 """
 
 from __future__ import annotations
@@ -56,20 +64,35 @@ class Solution:
     leaving: np.ndarray         # leaving per area, gas from the wall included
     source: np.ndarray          # [1/s] per patch
     pumped: dict = field(default_factory=dict)      # name -> [1/s]
+    wall: np.ndarray = None     # temperature of every patch [K], None: ``temperature``
+
+    def _wall(self):
+        return self.temperature if self.wall is None else self.wall
 
     @property
     def pressure(self):
-        """Pressure on every patch [Pa]."""
-        return 4 * K_BOLTZMANN * self.temperature / mean_speed(self.gas, self.temperature) \
-            * self.rate
+        """Pressure on every patch [Pa], of a gas at the temperature of the patch."""
+        t = self._wall()
+        return 4 * K_BOLTZMANN * t / mean_speed(self.gas, t) * self.rate
+
+    def gauge_pressure(self, temperature=293.15):
+        """Pressure in a gauge at this temperature [K] that is joined to the chamber by a
+        small opening, for every patch [Pa]. Over a wall at the temperature T it is
+        sqrt(temperature / T) times ``pressure``."""
+        return 4 * K_BOLTZMANN * temperature / mean_speed(self.gas, temperature) * self.rate
 
     def pressure_at(self, view):
-        """Pressure at the points of a ``view`` [Pa]."""
-        return 4 * K_BOLTZMANN * self.temperature / mean_speed(self.gas, self.temperature) \
-            * (view @ self.leaving)
+        """Pressure at the points of a ``view`` [Pa]: a third of the density of momentum flow
+        in all three directions."""
+        t = self._wall()
+        return view @ (4 * K_BOLTZMANN * t / mean_speed(self.gas, t) * self.leaving)
+
+    def density_at(self, view):
+        """Molecules per volume at the points of a ``view`` [1/m^3]."""
+        return view @ (4 / mean_speed(self.gas, self._wall()) * self.leaving)
 
     def throughput(self, name=None):
-        """Gas load [Pa m^3/s]: of one pump, or all the sources."""
+        """Gas load [Pa m^3/s] at ``temperature``: of one pump, or all the sources."""
         n = self.source.sum() if name is None else self.pumped[name]
         return n * K_BOLTZMANN * self.temperature
 
@@ -81,6 +104,26 @@ class Kiryu:
         self.exchange, self.temperature = exchange, float(temperature)
         self.patches = exchange.patches
         self.pumps: list[Pump] = []
+        self.wall = None            # temperature of every patch [K] if they differ
+
+    def set_temperature(self, strips, temperature):
+        """Temperature [K] of part of the wall, whole patches (``Patches.select`` by tag). The
+        rest keeps the temperature of the model, to which speeds of pumps (gas of that
+        temperature arriving) and gas loads in Pa m^3/s refer everywhere."""
+        if not (np.isfinite(temperature) and temperature > 0):
+            raise ValueError("temperatures are in K, above 0")
+        p, strips = self.patches, np.asarray(strips)
+        chosen = np.zeros(len(p.strip_patch), dtype=bool)
+        chosen[strips] = True
+        part = np.bincount(p.strip_patch, weights=chosen, minlength=len(p))
+        whole = np.bincount(p.strip_patch, minlength=len(p))
+        if not chosen.any():
+            raise ValueError("no surface selected")
+        if np.any((part > 0) & (part < whole)):
+            raise ValueError("a patch can have only one temperature: select by tag")
+        if self.wall is None:
+            self.wall = np.full(len(p), self.temperature)
+        self.wall[part > 0] = temperature
 
     def add_pump(self, name, strips, speed=None, sticking=None):
         """A pump on part of the wall. strips: from ``Patches.select``. speed:
@@ -145,7 +188,8 @@ class Kiryu:
         y = np.zeros(len(A))
         y[back] = self._system(back, c, A, b[back], rtol)
         x = (b + e.G @ y) / A
-        out = Solution(e, gas, self.temperature, x, q / A + y, q)
+        out = Solution(e, gas, self.temperature, x, q / A + y, q,
+                       wall=None if self.wall is None else self.wall.copy())
         out.pumped = {k: float((v * e.area * x).sum()) for k, v in each.items()}
         return out
 
@@ -160,14 +204,15 @@ class Kiryu:
             raise ValueError(f"nothing pumps {gas}: there is no steady state")
         A = np.where(e.area > 0, e.area, 1.0)
         back = np.nonzero((c < 1 - 1e-12) & (e.area > 0))[0]
-        scale = 4 * K_BOLTZMANN * self.temperature / mean_speed(gas, self.temperature)
-        out = np.asarray(view.toarray() if sparse.issparse(view) else view, dtype=float).copy()
+        t = self.temperature if self.wall is None else self.wall
+        scale = 4 * K_BOLTZMANN * t / mean_speed(gas, t)
+        out = np.asarray(view.toarray() if sparse.issparse(view) else view, dtype=float) * scale
         for v in np.atleast_2d(out):
             y = np.zeros(len(A))
             if np.any(v[back]):
                 y[back] = self._system(back, c, A, v[back], rtol)
             v += e.G @ y
-        return scale * out / A * (e.area > 0)
+        return out / A * (e.area > 0)
 
     def _system(self, i, c, A, b, rtol):
         G = self.exchange.G[i][:, i]

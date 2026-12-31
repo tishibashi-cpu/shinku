@@ -124,7 +124,8 @@ the length. For cells longer than the radius the error is large; the report warn
 
 ## What is left out
 
-The flow is steady, and the wall has one temperature. Pumps do not saturate. Ions and
+The flow is steady. In the line in one dimension and in `shinku run` the wall has one temperature; for chambers see
+[Walls at different temperatures](../chambers.md). Molecules take on the temperature of the wall at every hit. Pumps do not saturate. Ions and
 electrons free no gas; in rings with positive beams, electron clouds can be the main source. The largest uncertainty is
 mostly none of these but the yield.
 

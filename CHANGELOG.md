@@ -11,9 +11,14 @@ second number.
   the pipe and the reason for the differences at the L edge of copper and above 5 keV.
 - `shinku.kiryu.line.Line` has `outgassing`, the thermal outgassing of the wall per area, and `side`, a closed space
   beside the line behind a conductance, with its own gas and pump (`side_pressures`).
-- Four textbook examples in `examples/chamber/` (docs/textbook.md): `orifice.py`, why the plate is thin around the hole;
+- Kiryu: walls at different temperatures for chambers (`Model.wall_temperature`, `[wall_temperature]` in the input file), with
+  `density_at` and `gauge_pressure`. Results with one temperature do not change.
+- Kiryu: directions of the molecules that leave a tube or any chamber (`conductance.beam`), and Clausing's formula for round
+  tubes (`tube_intensity`).
+- Six textbook examples in `examples/chamber/` (docs/textbook.md): `orifice.py`, why the plate is thin around the hole;
   `series.py`, conductances in series and a bend; `test_dome.py`, where to put the gauge when a pumping speed is measured;
-  `cavity.py`, how holes raise the pumping of a surface.
+  `cavity.py`, how holes raise the pumping of a surface; `beaming.py`, the beam from a tube; `transpiration.py`, vessels at
+  different temperatures.
 
 ## 0.2.2 (2026-12-31)
 

@@ -29,7 +29,7 @@ KINDS = {"pipe": {"shape", "length", "start", "direction", "up", "to", "after", 
          "bend": {"shape", "radius", "angle", "start", "direction", "toward", "after", "ends"},
          "stl": {"file", "scale", "solid"}}
 SECTIONS = {"title", "length_unit", "speed_unit", "model", "part", "mark", "pump", "gas", "line",
-            "curve", "conductance", "speed"}
+            "curve", "conductance", "speed", "wall_temperature"}
 
 
 @dataclass(repr=False)
@@ -209,6 +209,10 @@ def run(data, folder=Path("."), rays=None):
     if "gas" in data:
         size = u * _need(m, "size", "model")
         model = Model(ch, size, rays or m.get("rays", 1024), temperature, m.get("seed", 1))
+        try:
+            model.wall_temperature(data.get("wall_temperature", {}))
+        except (KeyError, ValueError, TypeError) as err:
+            raise InputError(f"wall_temperature: {err.args[0]}") from err
         for k, row in enumerate(data.get("pump", []), 1):
             where = f"pump {row.get('name', k)}"
             _only(row, {"name", "tag", "center", "radius", "speed", "sticking"}, where)
