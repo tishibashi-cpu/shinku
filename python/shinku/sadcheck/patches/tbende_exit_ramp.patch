@@ -3,7 +3,7 @@ SAD is Copyright (c) 1986-2016, KEK Accelerator Laboratory, and is
 distributed under the BSD 3-Clause License; this patch modifies SAD source
 and is provided under the same license. Not endorsed by KEK.
 
-A proposal: the authors of SAD have not confirmed that this is a bug.
+The maintainer of SAD has confirmed this change (2026-12-31).
 
 tbende (src/tbende.f): radiate in the high-field sub-slice of the exit
 fringe ramp of a bend with ANGLE /= 0 and K1 = 0 in Emittance[].

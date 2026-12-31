@@ -3,6 +3,13 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
+## 0.2.3 (not released yet)
+
+- `shinku-sadcheck`: `tbende_exit_ramp` is reported as `BUG` and its patch is applied by `--fix` alone; the maintainer of
+  SAD has confirmed the bug. SAD builds are checked once more after the update.
+- Documentation: the comparison with the published curves of synrad3d and Synrad+ names the source of the dimensions of
+  the pipe and the reason for the differences at the L edge of copper and above 5 keV.
+
 ## 0.2.2 (2026-12-31)
 
 - SuperKEKB example `conditioning.py`: also a gauge next to a bellows replaced in the winter stop,

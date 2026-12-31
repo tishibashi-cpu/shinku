@@ -19,6 +19,7 @@ SHINKU_SAD=... python3 benchmarks/run.py sad --particles 1000
 SHINKU_SAD=... python3 benchmarks/run.py synrad3d --program .../synrad3d \
     --reflectivity .../Cu_0nmCu.dat --photons 1500000 --seeds 2
 python3 benchmarks/run.py published        # no other program needed
+python3 benchmarks/run.py published --synrad-table .../02-Copper.csv
 ```
 
 SAD must be a build that agrees with both checks of [sadcheck.md](sadcheck.md). synrad3d is only
@@ -45,8 +46,8 @@ relative limit (`run.py`); a table of this length is expected to show a few rows
 
 * **Published curves of synrad3d and Synrad+** (below): with a rough surface Kosen agrees with
   synrad3d within 6 % from 40 eV to 20 keV, and with the reflection model of Synrad+ put in,
-  with Synrad+ within 7 % (square section; round 11 %) except where the tables of the
-  reflectivities differ.
+  with Synrad+ within 7 % except where the tables of the reflectivities differ. With the table
+  of Synrad+ as well, the rough surface agrees within 5 % at all energies.
 
 Known differences from synrad3d:
 
@@ -322,18 +323,21 @@ and for a surface with sigma = 50 nm and T = 10 um (Setup-3).
 
 `run.py published` repeats it with Kosen. The curves are the sums, in bands of energy, over the
 bins of Fig. 8, taken from the lines of the vector figures in the arXiv source, so they have no
-reading error. The aperture is read by eye from the drawing of the pipe: half size 25 mm to 20 m,
-20 mm from 25 to 30 m, 10 mm from 35 m. The paper does not give the shape of the section; square
-and round ones are computed. The limit of a row is 20 %. Version 4 of the paper corrected the
+reading error. The section is square, half size 25 mm to 20 m, 20 mm from 25 to 30 m, 10 mm from 35 m, as in
+the author's [input files](https://github.com/eic/synradg4-benchmark). The limit of a row is 20 %. Version 4 of the paper corrected the
 reflection model of SynradG4, and its curves replace those of version 3 that were used here before.
 
 * **Mirror.** Within 4 % of synrad3d up to 8 keV and 9 % up to 13 keV; within 3 % of Synrad+ up to
   5 keV except at 800 to 1000 eV. The other bands, "known" in the table, are those where the published
-  codes differ from each other as well: we take this for differences of their tables of reflectivities
-  (at the L edge of copper, 933 eV, and above 5 keV), which we have not seen.
+  codes differ from each other as well.
+* **Table of reflectivities.** `--synrad-table 02-Copper.csv` puts the copper table of Synrad+ (from the same input files)
+  into Kosen; the result is the last table below. The 20 % at 800 to 1000 eV vanish: this table has only the energies 851.5, 929.7 and
+  1011.7 eV around the L edge of copper (933 eV), and the dip of the reflectivity becomes too wide. For the mirror above 5 keV the
+  result depends on how the table is read between its angles: 11 to 23 % too few photons with log R interpolated, as Kosen does, 6 to 9 % too many
+  photons with R itself. So the angles are too far apart there.
 * **Rough surface.** The curve of synrad3d is met with Kosen's own distribution (Kirchhoff), that of
   Synrad+ with its Gaussian angles put into Kosen. The band of 800 to 1000 eV is 20 % off, as it
-  is for the mirror.
+  is for the mirror, and for the same reason.
 * **Which angle.** Synrad+ gives up to three times the photons of synrad3d above 1 keV and 20 % fewer
   below 100 eV. Replacing one angle at a time by the exact one shows why: with the exact angle to the
   surface ("polar") and the Gaussian azimuth, all bands agree with the exact distribution within
@@ -343,7 +347,7 @@ reflection model of SynradG4, and its curves replace those of version 3 that wer
   that limit differs from the full one only at 40 to 100 eV, by 8 %, so this limit is not the reason
   either.
 
-### Published pipe, square section, photons
+### Published pipe, photons
 
 | Quantity | figure | Kosen | difference | sigma | |
 |---|---|---|---|---|---|
@@ -457,59 +461,33 @@ reflection model of SynradG4, and its curves replace those of version 3 that wer
 | exact, high-energy limit, 8000-13000 eV | 1.57203e+16 ± 4.5e+14 1/s | 1.58779e+16 | +1.0e-02 | +0.4 | ok |
 | exact, high-energy limit, 13000-20000 eV | 1.11566e+16 ± 3.2e+14 1/s | 1.10496e+16 | -9.6e-03 | -0.3 | ok |
 
-### Published pipe, round section, photons
+### Published pipe, photons, copper table of Synrad+ in Kosen
 
 | Quantity | figure | Kosen | difference | sigma | |
 |---|---|---|---|---|---|
-| mirror, synrad3d, 40-100 eV | 1.218e+17 ± 4.1e+14 1/s | 1.19407e+17 | -2.0e-02 | -5.8 | ok |
-| mirror, synrad3d, 100-200 eV | 1.216e+17 ± 3.6e+14 1/s | 1.21854e+17 | +2.1e-03 | +0.7 | ok |
-| mirror, synrad3d, 200-300 eV | 8.327e+16 ± 8.3e+14 1/s | 8.46408e+16 | +1.6e-02 | +1.6 | ok |
-| mirror, synrad3d, 300-500 eV | 1.2e+17 ± 9.7e+14 1/s | 1.20466e+17 | +3.9e-03 | +0.5 | ok |
-| mirror, synrad3d, 500-800 eV | 1.28e+17 ± 7.2e+14 1/s | 1.28211e+17 | +1.7e-03 | +0.3 | ok |
-| mirror, synrad3d, 800-1000 eV | 5.45e+16 ± 1.8e+14 1/s | 5.37183e+16 | -1.4e-02 | -4.2 | ok |
-| mirror, synrad3d, 1000-1500 eV | 9.467e+16 ± 4.3e+14 1/s | 9.52721e+16 | +6.4e-03 | +1.4 | ok |
-| mirror, synrad3d, 1500-2000 eV | 7.987e+16 ± 7.8e+14 1/s | 7.90633e+16 | -1.0e-02 | -1.0 | ok |
-| mirror, synrad3d, 2000-3000 eV | 1.163e+17 ± 3.7e+14 1/s | 1.18426e+17 | +1.8e-02 | +5.8 | ok |
-| mirror, synrad3d, 3000-5000 eV | 1.091e+17 ± 5.7e+14 1/s | 1.1335e+17 | +3.9e-02 | +7.5 | ok |
-| mirror, synrad3d, 5000-8000 eV | 5.854e+16 ± 2e+14 1/s | 5.6228e+16 | -3.9e-02 | -11.5 | ok |
-| mirror, synrad3d, 8000-13000 eV | 4.263e+16 ± 1e+14 1/s | 3.90693e+16 | -8.4e-02 | -35.8 | ok |
-| mirror, synrad3d, 13000-20000 eV | 2.556e+16 ± 1.4e+14 1/s | 1.43772e+16 | -4.4e-01 | -78.9 | known |
-| mirror, Synrad+, 40-100 eV | 1.178e+17 ± 4.1e+14 1/s | 1.19407e+17 | +1.4e-02 | +3.9 | ok |
-| mirror, Synrad+, 100-200 eV | 1.209e+17 ± 3.6e+14 1/s | 1.21854e+17 | +7.9e-03 | +2.7 | ok |
-| mirror, Synrad+, 200-300 eV | 8.373e+16 ± 8.3e+14 1/s | 8.46408e+16 | +1.1e-02 | +1.1 | ok |
-| mirror, Synrad+, 300-500 eV | 1.21e+17 ± 9.7e+14 1/s | 1.20466e+17 | -4.4e-03 | -0.6 | ok |
-| mirror, Synrad+, 500-800 eV | 1.286e+17 ± 7.2e+14 1/s | 1.28211e+17 | -3.0e-03 | -0.5 | ok |
-| mirror, Synrad+, 800-1000 eV | 4.439e+16 ± 1.8e+14 1/s | 5.37183e+16 | +2.1e-01 | +50.5 | known |
-| mirror, Synrad+, 1000-1500 eV | 9.412e+16 ± 4.3e+14 1/s | 9.52721e+16 | +1.2e-02 | +2.7 | ok |
-| mirror, Synrad+, 1500-2000 eV | 7.917e+16 ± 7.8e+14 1/s | 7.90633e+16 | -1.3e-03 | -0.1 | ok |
-| mirror, Synrad+, 2000-3000 eV | 1.154e+17 ± 3.7e+14 1/s | 1.18426e+17 | +2.6e-02 | +8.2 | ok |
-| mirror, Synrad+, 3000-5000 eV | 1.127e+17 ± 5.7e+14 1/s | 1.1335e+17 | +5.8e-03 | +1.1 | ok |
-| mirror, Synrad+, 5000-8000 eV | 7.537e+16 ± 2e+14 1/s | 5.6228e+16 | -2.5e-01 | -95.3 | known |
-| mirror, Synrad+, 8000-13000 eV | 5.723e+16 ± 1e+14 1/s | 3.90693e+16 | -3.2e-01 | -182.5 | known |
-| mirror, Synrad+, 13000-20000 eV | 2.23e+16 ± 1.4e+14 1/s | 1.43772e+16 | -3.6e-01 | -55.9 | known |
-| rough, synrad3d, 40-100 eV | 1.208e+17 ± 6.8e+14 1/s | 1.22975e+17 | +1.8e-02 | +3.2 | ok |
-| rough, synrad3d, 100-200 eV | 9.928e+16 ± 1.7e+15 1/s | 1.00296e+17 | +1.0e-02 | +0.6 | ok |
-| rough, synrad3d, 200-300 eV | 6.279e+16 ± 7.7e+14 1/s | 6.35288e+16 | +1.2e-02 | +1.0 | ok |
-| rough, synrad3d, 300-500 eV | 7.634e+16 ± 6.9e+14 1/s | 7.7219e+16 | +1.2e-02 | +1.3 | ok |
-| rough, synrad3d, 500-800 eV | 6.165e+16 ± 2.3e+14 1/s | 6.17661e+16 | +1.9e-03 | +0.5 | ok |
-| rough, synrad3d, 800-1000 eV | 1.907e+16 ± 4.6e+14 1/s | 1.87364e+16 | -1.7e-02 | -0.7 | ok |
-| rough, synrad3d, 1000-1500 eV | 2.673e+16 ± 2.3e+14 1/s | 2.65564e+16 | -6.5e-03 | -0.8 | ok |
-| rough, synrad3d, 1500-2000 eV | 1.889e+16 ± 2.6e+14 1/s | 1.97416e+16 | +4.5e-02 | +3.3 | ok |
-| rough, synrad3d, 2000-3000 eV | 2.356e+16 ± 5.5e+14 1/s | 2.36918e+16 | +5.6e-03 | +0.2 | ok |
-| rough, synrad3d, 3000-5000 eV | 2.41e+16 ± 2.3e+14 1/s | 2.46559e+16 | +2.3e-02 | +2.4 | ok |
-| rough, synrad3d, 5000-8000 eV | 1.944e+16 ± 4.1e+14 1/s | 1.91619e+16 | -1.4e-02 | -0.7 | ok |
-| rough, synrad3d, 8000-13000 eV | 1.525e+16 ± 1.5e+14 1/s | 1.60165e+16 | +5.0e-02 | +5.0 | ok |
-| rough, synrad3d, 13000-20000 eV | 1.075e+16 ± 2.2e+14 1/s | 1.14415e+16 | +6.4e-02 | +3.2 | ok |
-| rough, Synrad+, 40-100 eV | 9.804e+16 ± 1.1e+15 1/s | 9.90049e+16 | +9.8e-03 | +0.9 | ok |
-| rough, Synrad+, 100-200 eV | 8.784e+16 ± 7e+14 1/s | 8.79257e+16 | +9.8e-04 | +0.1 | ok |
-| rough, Synrad+, 200-300 eV | 6.128e+16 ± 9.3e+14 1/s | 6.1213e+16 | -1.1e-03 | -0.1 | ok |
-| rough, Synrad+, 300-500 eV | 8.871e+16 ± 8.9e+14 1/s | 8.52169e+16 | -3.9e-02 | -3.9 | ok |
-| rough, Synrad+, 500-800 eV | 8.813e+16 ± 7.3e+14 1/s | 8.89916e+16 | +9.8e-03 | +1.2 | ok |
-| rough, Synrad+, 800-1000 eV | 2.687e+16 ± 5.9e+14 1/s | 3.3224e+16 | +2.4e-01 | +10.8 | known |
-| rough, Synrad+, 1000-1500 eV | 5.325e+16 ± 7.2e+14 1/s | 5.54138e+16 | +4.1e-02 | +3.0 | ok |
-| rough, Synrad+, 1500-2000 eV | 4.232e+16 ± 6.9e+14 1/s | 4.50394e+16 | +6.4e-02 | +4.0 | ok |
-| rough, Synrad+, 2000-3000 eV | 6.004e+16 ± 1.1e+15 1/s | 6.34652e+16 | +5.7e-02 | +3.2 | ok |
-| rough, Synrad+, 3000-5000 eV | 6.781e+16 ± 4.6e+14 1/s | 7.04571e+16 | +3.9e-02 | +5.8 | ok |
-| rough, Synrad+, 5000-8000 eV | 4.733e+16 ± 2.5e+14 1/s | 5.23316e+16 | +1.1e-01 | +19.8 | ok |
-| rough, Synrad+, 8000-13000 eV | 3.442e+16 ± 1.3e+14 1/s | 3.30232e+16 | -4.1e-02 | -11.1 | ok |
-| rough, Synrad+, 13000-20000 eV | 1.988e+16 ± 3.5e+14 1/s | 1.95625e+16 | -1.6e-02 | -0.9 | ok |
+| mirror, Synrad+, 40-100 eV | 1.178e+17 ± 6.9e+14 1/s | 1.16299e+17 | -1.3e-02 | -2.2 | ok |
+| mirror, Synrad+, 100-200 eV | 1.209e+17 ± 8.2e+14 1/s | 1.22318e+17 | +1.2e-02 | +1.7 | ok |
+| mirror, Synrad+, 200-300 eV | 8.373e+16 ± 5e+14 1/s | 8.35332e+16 | -2.4e-03 | -0.4 | ok |
+| mirror, Synrad+, 300-500 eV | 1.21e+17 ± 3.5e+14 1/s | 1.22108e+17 | +9.2e-03 | +3.1 | ok |
+| mirror, Synrad+, 500-800 eV | 1.286e+17 ± 4.4e+14 1/s | 1.2849e+17 | -8.5e-04 | -0.2 | ok |
+| mirror, Synrad+, 800-1000 eV | 4.439e+16 ± 5.4e+14 1/s | 4.49444e+16 | +1.2e-02 | +1.0 | ok |
+| mirror, Synrad+, 1000-1500 eV | 9.412e+16 ± 8.6e+14 1/s | 9.36255e+16 | -5.3e-03 | -0.6 | ok |
+| mirror, Synrad+, 1500-2000 eV | 7.917e+16 ± 2.2e+14 1/s | 8.04958e+16 | +1.7e-02 | +5.9 | ok |
+| mirror, Synrad+, 2000-3000 eV | 1.154e+17 ± 3.7e+14 1/s | 1.16488e+17 | +9.4e-03 | +3.0 | ok |
+| mirror, Synrad+, 3000-5000 eV | 1.127e+17 ± 3.9e+14 1/s | 1.08364e+17 | -3.8e-02 | -11.1 | ok |
+| mirror, Synrad+, 5000-8000 eV | 7.537e+16 ± 3.9e+14 1/s | 6.73972e+16 | -1.1e-01 | -20.5 | ok |
+| mirror, Synrad+, 8000-13000 eV | 5.723e+16 ± 6.9e+13 1/s | 4.70244e+16 | -1.8e-01 | -148.0 | ok |
+| mirror, Synrad+, 13000-20000 eV | 2.23e+16 ± 1.6e+14 1/s | 1.72573e+16 | -2.3e-01 | -30.8 | known |
+| rough, Synrad+, 40-100 eV | 9.804e+16 ± 4.1e+14 1/s | 9.73839e+16 | -6.7e-03 | -1.6 | ok |
+| rough, Synrad+, 100-200 eV | 8.784e+16 ± 8.6e+14 1/s | 8.87788e+16 | +1.1e-02 | +1.1 | ok |
+| rough, Synrad+, 200-300 eV | 6.128e+16 ± 5.5e+14 1/s | 6.27876e+16 | +2.5e-02 | +2.7 | ok |
+| rough, Synrad+, 300-500 eV | 8.871e+16 ± 1.1e+15 1/s | 8.99512e+16 | +1.4e-02 | +1.1 | ok |
+| rough, Synrad+, 500-800 eV | 8.813e+16 ± 1.1e+15 1/s | 8.85983e+16 | +5.3e-03 | +0.4 | ok |
+| rough, Synrad+, 800-1000 eV | 2.687e+16 ± 4e+14 1/s | 2.75886e+16 | +2.7e-02 | +1.8 | ok |
+| rough, Synrad+, 1000-1500 eV | 5.325e+16 ± 9.8e+14 1/s | 5.34221e+16 | +3.2e-03 | +0.2 | ok |
+| rough, Synrad+, 1500-2000 eV | 4.232e+16 ± 6.3e+14 1/s | 4.24566e+16 | +3.2e-03 | +0.2 | ok |
+| rough, Synrad+, 2000-3000 eV | 6.004e+16 ± 3.6e+14 1/s | 5.97649e+16 | -4.6e-03 | -0.8 | ok |
+| rough, Synrad+, 3000-5000 eV | 6.781e+16 ± 6.5e+14 1/s | 6.92866e+16 | +2.2e-02 | +2.3 | ok |
+| rough, Synrad+, 5000-8000 eV | 4.733e+16 ± 6.5e+14 1/s | 4.626e+16 | -2.3e-02 | -1.6 | ok |
+| rough, Synrad+, 8000-13000 eV | 3.442e+16 ± 6.5e+14 1/s | 3.33717e+16 | -3.0e-02 | -1.6 | ok |
+| rough, Synrad+, 13000-20000 eV | 1.988e+16 ± 4e+14 1/s | 1.90547e+16 | -4.2e-02 | -2.1 | ok |

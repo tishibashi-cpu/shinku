@@ -53,7 +53,7 @@ def test_checks_decide():
 def test_buggy_sad():
     s = _statuses(os.environ["SHINKU_SAD_BUGGY"])
     assert s["tphrec_direction"] is Status.BUG
-    assert s["tbende_exit_ramp"] is Status.DIFFERS
+    assert s["tbende_exit_ramp"] is Status.BUG
 
 
 @pytest.mark.skipif(not os.environ.get("SHINKU_SAD_FIXED"), reason="SHINKU_SAD_FIXED not set")

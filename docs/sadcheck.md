@@ -20,7 +20,7 @@ remembered. `--no-cache` repeats the checks in any case.
 `--json` prints one object in all three cases, here shortened:
 
 ```json
-{"sad": "/path/to/SAD/bin/gs", "fingerprint": "v4-3a6e...",
+{"sad": "/path/to/SAD/bin/gs", "fingerprint": "v5-3a6e...",
  "results": [{"name": "tphrec_direction", "status": "ok", "value": 0.9957, "expected_ok": 1.0, "expected_bug": 2.0}]}
 ```
 
@@ -40,12 +40,13 @@ remembered. `--no-cache` repeats the checks in any case.
   angle and twice the opening angle. The maintainer of SAD has fixed it (2026-12-18,
   `dpa = dp*gv1(:,3)`, equivalent to the patch here); builds without the fix remain in
   use.
-- **`tbende_exit_ramp`: a difference from theory, reported as `differs`** (`tbende` in
+- **`tbende_exit_ramp`: a bug, reported as `BUG`** (`tbende` in
   `src/tbende.f`). For a bend with ANGLE ≠ 0 and K1 = 0, `Emittance[]` gives a smaller
   U0 and less quantum excitation with a ramp at the exit than with the same ramp at the
   entrance. The high-field slice of the exit ramp is called with
   `enarad = .false.`. Tracking (`tbend.f`), bends with K1 and zero-angle bends do not show the
-  difference. The authors of SAD have been asked; they have not confirmed that this is a bug.
+  difference. The maintainer of SAD has confirmed it (2026-12-31) and will change it as the patch here does, in
+  a coming version of the `devel` branch.
 
 ## What this changes in Shinku
 
@@ -71,10 +72,10 @@ KEK's BSD 3-Clause license.
 | Patch | For | Applied with |
 |---|---|---|
 | `tphrec_direction.patch` | `tphrec_direction` | `--fix` |
-| `tbende_exit_ramp.patch` | `tbende_exit_ramp` | `--fix --experimental` |
+| `tbende_exit_ramp.patch` | `tbende_exit_ramp` | `--fix` |
 
-`tbende_exit_ramp.patch` is a proposal that the authors of SAD have not confirmed. With it the
-check agrees with theory; use it with care.
+Both changes are confirmed by the maintainer of SAD. `--experimental` is for patches that are only proposals; at present
+there is none.
 
 ## Usage notes printed with every report
 

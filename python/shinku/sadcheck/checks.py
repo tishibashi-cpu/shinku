@@ -132,7 +132,7 @@ def check_tbende_exit_ramp(sad=None) -> CheckResult:
     elif abs(ratio - 1) < 0.05:
         status = Status.OK
     elif ratio > 1.5:
-        status = Status.DIFFERS
+        status = Status.BUG
     else:
         status = Status.UNKNOWN
     return CheckResult(
@@ -140,11 +140,10 @@ def check_tbende_exit_ramp(sad=None) -> CheckResult:
         status=status, value=ratio, expected_ok=1.0, expected_bug=2.87,
         summary="Emittance[]: the exit fringe ramp of a bend with ANGLE /= 0 and "
                 "K1 = 0 radiates less than theory gives (tbende in src/tbende.f), "
-                "so U0 and the quantum excitation are smaller. Not confirmed as a "
-                "bug by the authors of SAD.",
+                "so U0 and the quantum excitation are smaller.",
         detail=f"U0 drop exit/entrance ramp (FB = {FRINGE_LENGTH} m); entrance "
                f"drop {d_in / u_hard:.4%} vs analytic {expected:.4%}",
-        patch="tbende_exit_ramp.patch", experimental=True)
+        patch="tbende_exit_ramp.patch")
 
 
 CHECKS: dict[str, Callable[..., CheckResult]] = {

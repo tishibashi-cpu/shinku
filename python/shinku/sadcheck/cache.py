@@ -12,7 +12,7 @@ from ..sad import find_sad
 from .checks import CHECKS, CheckResult, Status
 
 # Bump when a check changes, so that old cached results are not reused.
-CHECKS_VERSION = 4
+CHECKS_VERSION = 5
 
 
 def sad_root(gs: Path) -> Path:

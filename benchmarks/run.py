@@ -393,7 +393,8 @@ def synrad3d(program, table, photons, seeds, n_reflected):
 # ---- a published comparison of synrad3d and Synrad+ ---------------------------------
 
 # A. Natochii, arXiv:2408.11709v4 (2026), sec. 4: 18 GeV, 1 A, a bend of 5 m and 10 mrad,
-# a copper pipe of 50 m; the aperture by eye from the drawing of the pipe.
+# a copper pipe of 50 m; its square section as in the author's input files,
+# https://github.com/eic/synradg4-benchmark (Synrad3D/sim/synrad3d.wall3d).
 # Photons absorbed between 40 and 45 m in these bands [eV], 1e15 1/s: the sums over the
 # bins of 20 eV of Fig. 8a and 8c of arXiv:2408.11709v4, taken from the lines of the
 # vector figures in the arXiv source.
@@ -414,8 +415,8 @@ PUBLISHED = {
 }
 
 
-def published_pipe(shape):
-    """The lattice table and the wall of the pipe; shape: half size -> section."""
+def published_pipe():
+    """The lattice table and the wall of the pipe."""
     from test_sources import _table
 
     t = replace(_table([("DRIFT", {"L": 5.0}), ("BEND", {"L": 5.0, "ANGLE": 0.010}),
@@ -424,7 +425,7 @@ def published_pipe(shape):
         r, _, _, es = element_frame(t, i, t.s[i + 1])
         t.geometry[i + 1, :3] = r
         t.geometry[i + 1, 3] = math.atan2(es[1], es[0])
-    a, b, c = shape(0.025), shape(0.020), shape(0.010)
+    a, b, c = (rectangle(h, h) for h in (0.025, 0.020, 0.010))
     w = WallBuilder().pipe(0, 20, a).taper(20, 25, a, b).pipe(25, 30, b).taper(30, 35, b, c)
     return t, w.pipe(35, 50, c).build()
 
@@ -461,53 +462,63 @@ def limit_diffuse():
                                                                rng, 0.0)
 
 
-def published(n_reflected, seeds=4):
+def synrad_table(path):
+    """Reflectivity table of Synrad+: energies [eV] down, angles [rad] across."""
+    rows = np.genfromtxt(path, delimiter=",", skip_header=1)
+    with open(path) as f:
+        angles = [float(v) for v in f.readline().split(",")[1:]]
+    return Reflectivity.from_table(rows[:, 0], angles, rows[:, 1:])
+
+
+def published(n_reflected, seeds=4, table=None):
     copper = Reflectivity.from_layers(Layer("Cu", 8.96))
+    copper_synrad = synrad_table(table) if table else copper
     edges = np.array(PUBLISHED_EV, dtype=float)
     bands = [f"{a:g}-{b:g} eV" for a, b in zip(edges, edges[1:])]
     rough = Surface(copper, sigma=50e-9, corr=10e-6)
-    for name, shape in (("square", lambda a: rectangle(a, a)), ("round", circle)):
-        t, wall = published_pipe(shape)
-        scene = wall.to_scene(t, tol=1e-6)
-        src, _ = build_sources(t, ds_max=0.01)
-        h = direct_light(src, t, scene, current=1.0, h_res=2e-3)
+    rough_synrad = Surface(copper_synrad, sigma=50e-9, corr=10e-6)
+    t, wall = published_pipe()
+    scene = wall.to_scene(t, tol=1e-6)
+    src, _ = build_sources(t, ds_max=0.01)
+    h = direct_light(src, t, scene, current=1.0, h_res=2e-3)
 
-        def rate(surface, sampler=None):
-            """Mean over the seeds and its standard error."""
-            q = []
-            for seed in range(1, seeds + 1):
-                with mock.patch.object(reflection, "sample_diffuse",
-                                       sampler or reflection.sample_diffuse):
-                    r = reflect_light(h, scene, surface, n_photons=n_reflected, seed=seed)
-                d = deposits(r, scene, src, t, kind="absorbed")
-                m, n = (d.s > 40) & (d.s < 45), len(r.first)
-                q.append(energy_spectrum(r, edges=edges, where=m[:n],
-                                         where_later=m[n:]).photons)
-            return np.mean(q, axis=0), np.std(q, axis=0, ddof=1) / math.sqrt(seeds)
+    def rate(surface, sampler=None):
+        """Mean over the seeds and its standard error."""
+        q = []
+        for seed in range(1, seeds + 1):
+            with mock.patch.object(reflection, "sample_diffuse",
+                                   sampler or reflection.sample_diffuse):
+                r = reflect_light(h, scene, surface, n_photons=n_reflected, seed=seed)
+            d = deposits(r, scene, src, t, kind="absorbed")
+            m, n = (d.s > 40) & (d.s < 45), len(r.first)
+            q.append(energy_spectrum(r, edges=edges, where=m[:n],
+                                     where_later=m[n:]).photons)
+        return np.mean(q, axis=0), np.std(q, axis=0, ddof=1) / math.sqrt(seeds)
 
-        head(f"Published pipe, {name} section, photons", "figure")
-        mirror = rate(Surface(copper))
-        got = {"mirror, synrad3d": mirror, "mirror, Synrad+": mirror,
-               "rough, synrad3d": rate(rough), "rough, Synrad+": rate(rough, gaussian_diffuse())}
-        for key, (value, err) in got.items():
-            for i, (band, ref) in enumerate(zip(bands, PUBLISHED[key])):
-                # different tables of reflectivities, see docs/benchmarks.md
-                other = {"mirror, synrad3d": edges[i] >= 13000,
-                         "mirror, Synrad+": edges[i] == 800 or edges[i] >= 5000,
-                         "rough, Synrad+": edges[i] == 800}
-                row(f"{key}, {band}", ref * 1e15, value[i], err[i], rel=0.2, unit="1/s",
-                    known=other.get(key, False))
-        if name == "square":
-            head("Which angle matters: Gaussian angles against the exact distribution", "exact")
-            exact, err = got["rough, synrad3d"]
-            for label, sampler in (("both Gaussian", None),
-                                   ("exact polar angle", gaussian_diffuse("polar")),
-                                   ("exact azimuth", gaussian_diffuse("azimuth")),
-                                   ("exact, high-energy limit", limit_diffuse())):
-                q, e = rate(rough, sampler) if sampler else got["rough, Synrad+"]
-                for i, band in enumerate(bands):
-                    row(f"{label}, {band}", exact[i], q[i], math.hypot(err[i], e[i]), rel=0.2,
-                        unit="1/s", known=label in ("both Gaussian", "exact azimuth"))
+    head("Published pipe, photons", "figure")
+    mirror = rate(Surface(copper))
+    got = {"mirror, synrad3d": mirror,
+           "mirror, Synrad+": rate(Surface(copper_synrad)) if table else mirror,
+           "rough, synrad3d": rate(rough), "rough, Synrad+": rate(rough_synrad, gaussian_diffuse())}
+    for key, (value, err) in got.items():
+        for i, (band, ref) in enumerate(zip(bands, PUBLISHED[key])):
+            # different tables of reflectivities, see docs/benchmarks.md
+            other = {"mirror, synrad3d": edges[i] >= 13000,
+                     "mirror, Synrad+": edges[i] >= 5000 or (edges[i] == 800 and not table),
+                     "rough, Synrad+": edges[i] == 800 and not table}
+            row(f"{key}, {band}", ref * 1e15, value[i], err[i], rel=0.2, unit="1/s",
+                known=other.get(key, False))
+    if not table:
+        head("Which angle matters: Gaussian angles against the exact distribution", "exact")
+        exact, err = got["rough, synrad3d"]
+        for label, sampler in (("both Gaussian", None),
+                               ("exact polar angle", gaussian_diffuse("polar")),
+                               ("exact azimuth", gaussian_diffuse("azimuth")),
+                               ("exact, high-energy limit", limit_diffuse())):
+            q, e = rate(rough, sampler) if sampler else got["rough, Synrad+"]
+            for i, band in enumerate(bands):
+                row(f"{label}, {band}", exact[i], q[i], math.hypot(err[i], e[i]), rel=0.2,
+                    unit="1/s", known=label in ("both Gaussian", "exact azimuth"))
 
 
 def main():
@@ -518,6 +529,8 @@ def main():
     ap.add_argument("--reflectivity", help="reflectivity file of synrad3d")
     ap.add_argument("--photons", type=int, default=1_000_000, help="of synrad3d, per seed")
     ap.add_argument("--seeds", type=int, default=2)
+    ap.add_argument("--synrad-table", help="with published: 02-Copper.csv of eic/synradg4-benchmark, "
+                                           "for the rows of Synrad+")
     ap.add_argument("--reflected", type=int, default=400_000, help="macro-photons of Kosen")
     a = ap.parse_args()
     if a.part == "analytic":
@@ -525,7 +538,7 @@ def main():
     elif a.part == "sad":
         sad(a.particles)
     elif a.part == "published":
-        published(a.reflected)
+        published(a.reflected, table=a.synrad_table)
     elif not (a.program and a.reflectivity):
         ap.error("synrad3d needs --program and --reflectivity")
     else:

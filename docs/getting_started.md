@@ -84,8 +84,8 @@ Shinku is tested with (0.1.3 and later) is in a fork by the author of Shinku, un
 git clone --branch shinku-0.1.3 https://github.com/tishibashi-cpu/SAD.git
 ```
 
-It is SAD of February 2026 with a few corrections, among them those for the two cases of `shinku-sadcheck` (the authors of SAD
-have not confirmed the one for `tbende_exit_ramp`; see [sadcheck.md](sadcheck.md)).
+It is SAD of February 2026 with a few corrections, among them those for the two bugs that `shinku-sadcheck` looks for
+(see [sadcheck.md](sadcheck.md)).
 The author of Shinku may not be able to answer questions about SAD itself.
 
 [Building SAD](sad_build.md) has the commands for macOS and Linux, from the tools to a first calculation. With SAD
