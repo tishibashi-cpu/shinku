@@ -1,7 +1,7 @@
 ---
 myst:
   html_meta:
-    description: "Textbook problems of vacuum technology calculated with Shinku: orifice conductance, conductances in series, elbow, test dome for pumping speed, sticking of a cavity."
+    description: "Textbook problems of vacuum technology calculated with Shinku: orifice conductance, conductances in series, elbow, test dome for pumping speed, sticking of a cavity, pump-down."
 ---
 
 # Textbook problems of vacuum technology
@@ -16,6 +16,7 @@ python3 examples/chamber/test_dome.py figures
 python3 examples/chamber/cavity.py figures
 python3 examples/chamber/beaming.py figures
 python3 examples/chamber/transpiration.py figures
+python3 examples/chamber/pump_down.py figures
 ```
 
 All are for free molecular flow, with molecules that leave the wall with the cosine distribution. How a chamber is described
@@ -156,6 +157,26 @@ which is called thermal transpiration. `transpiration.py` gives parts of a chamb
 - **Gauges.** A gauge at room temperature on a cold vessel reads too much. The pressure in the vessel is $\sqrt{T/293\,\mathrm{K}}$ times the reading, 0.51 at 77 K and
   0.12 at 4.5 K. What counts for the scattering of a beam is the density. It is 1.95 and 8.1 times that of the gas in the gauge.
 - **Assumed:** molecules leave a wall with its temperature. In reality light gases do not adapt fully at one hit.
+
+## Pumping a vessel down
+
+A vessel of 21 l with a pump of 50 l/s, filled with nitrogen at 0.01 Pa when the pump opens. `pump_down.py` follows the pressure from
+hundredths of a second to ten years, with gas loads assumed for a steel wall that was not baked: water falling as $1/t$, hydrogen that diffuses out of the metal
+as $t^{-1/2}$, and a small leak.
+
+![Pressure against time from 0.02 s to ten years with the parts of the gases, and pressure along a tube at six times](img/pump_down.png)
+
+*Left: mean pressure on the wall. The loads of water and hydrogen are held constant during the first minute; how they begin is not known. Right: a tube of
+400 mm, 20 mm wide, pumped at its left end.*
+
+- **The volume is empty at once.** Its gas falls by 1/e every $V/S$ = 0.42 s. After ten seconds nothing is left of it.
+- **Then the walls decide.** The pressure is $Q(t)/S$. With water at $1/t$, ten times lower pressure takes ten times as long: 3.6e-5 Pa after
+  an hour, 3.6e-6 Pa after ten. Baking takes the water out, and leaves the hydrogen.
+- **At the end is the leak.** A constant load never pumps down. The slope of the curve in this plot tells which gas load
+  is at work: −1, −1/2 or 0.
+- **A tube empties by diffusion.** The pressure falls by 1/e in 23 ms. Diffusion alone gives
+  $4L^2/(\pi^2 D)$ = 21 ms with $D = d\bar v/3$, for a tube so long that its ends do not count. Volume over conductance gives 51 ms, too long by a factor of two: most of
+  the gas does not have to pass the whole tube.
 
 ## References
 

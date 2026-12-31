@@ -215,12 +215,16 @@ class Kiryu:
         return out / A * (e.area > 0)
 
     def _system(self, i, c, A, b, rtol):
+        return self._solver(i, A[i] / (1 - c[i]), rtol)(b)
+
+    def _solver(self, i, d, rtol):
+        """Solves (diag(d) - G) y = b on the patches i, for any number of b."""
         G = self.exchange.G[i][:, i]
-        d = A[i] / (1 - c[i])
         if len(i) <= 2500:
             M = -G.toarray()
             M[np.diag_indices(len(i))] += d
-            return cho_solve(cho_factor(M, overwrite_a=True), b)
+            f = cho_factor(M, overwrite_a=True)
+            return lambda b: cho_solve(f, b)
         M = (sparse.diags(d) - G).tocsr()
         # two levels: every patch, and the cells along the chamber
         cell = np.unique(self.patches.piece[i], return_inverse=True)[1]
@@ -233,11 +237,13 @@ class Kiryu:
             z += R.T @ coarse.solve(R @ (r - M @ z))
             return z + 0.7 * inv * (r - M @ z)
 
-        y, info = cg(M, b, rtol=rtol, atol=0.0, maxiter=2000,
-                     M=LinearOperator(M.shape, matvec=smooth))
-        if info:
-            raise RuntimeError("the linear solver did not converge")
-        return y
+        def solve(b):
+            y, info = cg(M, b, rtol=rtol, atol=0.0, maxiter=2000,
+                         M=LinearOperator(M.shape, matvec=smooth))
+            if info:
+                raise RuntimeError("the linear solver did not converge")
+            return y
+        return solve
 
 
 def view(patches, points, n_rays: int = 4096, seed: int = 1):

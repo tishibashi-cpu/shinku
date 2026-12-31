@@ -362,6 +362,7 @@ class Exchange:
     area: np.ndarray           # rows of G [m^2]
     lost: float                # part of the rays that hit nothing
     n_rays: int
+    flight: np.ndarray = None  # area times mean distance to the next wall [m^3]; sum: 4 volumes
 
 
 def exchange(patches: Patches, n_rays: int = 4096, seed: int = 1,
@@ -377,6 +378,7 @@ def exchange(patches: Patches, n_rays: int = 4096, seed: int = 1,
     cum = np.r_[0.0, np.cumsum(p.strip_area)]
     G = sparse.csr_matrix((n, n))
     lost = total = 0.0
+    flight = np.zeros(n)
     step = max(1, batch // n_rays)
     for k in range(0, n, step):
         i = np.arange(k, min(k + step, n))
@@ -397,10 +399,12 @@ def exchange(patches: Patches, n_rays: int = 4096, seed: int = 1,
         hit = j >= 0
         lost += w[~hit].sum()
         total += w.sum()
+        for end in (row, j):            # both directions, as for G
+            flight += 0.5 * np.bincount(end[hit], weights=(w * h.t)[hit], minlength=n)
         G = G + sparse.coo_matrix((w[hit], (row[hit], j[hit])), shape=(n, n)).tocsr()
     lost = float(lost / total)
     if lost > 1e-3:
         warnings.warn(f"{100 * lost:.2g}% of the molecules leave through openings of the scene: "
                       "close its ends (close_ends)", stacklevel=2)
     G = (0.5 * (G + G.T)).tocsr()
-    return Exchange(p, G, np.asarray(G.sum(axis=1)).ravel(), lost, n * n_rays)
+    return Exchange(p, G, np.asarray(G.sum(axis=1)).ravel(), lost, n * n_rays, flight)

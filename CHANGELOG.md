@@ -15,10 +15,12 @@ second number.
   `density_at` and `gauge_pressure`. Results with one temperature do not change.
 - Kiryu: directions of the molecules that leave a tube or any chamber (`conductance.beam`), and Clausing's formula for round
   tubes (`tube_intensity`).
-- Six textbook examples in `examples/chamber/` (docs/textbook.md): `orifice.py`, why the plate is thin around the hole;
+- Kiryu: pressure against time in chambers (`pumpdown.pump_down`, `[pump_down]` in the input file): the gas of the volume, gas
+  loads that fall (`PowerLaw`, `Diffusion`, or any function, given as `law`), the rise with closed pumps.
+- Seven textbook examples in `examples/chamber/` (docs/textbook.md): `orifice.py`, why the plate is thin around the hole;
   `series.py`, conductances in series and a bend; `test_dome.py`, where to put the gauge when a pumping speed is measured;
   `cavity.py`, how holes raise the pumping of a surface; `beaming.py`, the beam from a tube; `transpiration.py`, vessels at
-  different temperatures.
+  different temperatures; `pump_down.py`, what limits the pressure when.
 
 ## 0.2.2 (2026-12-31)
 

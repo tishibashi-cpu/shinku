@@ -8,7 +8,7 @@ myst:
 
 Kiryu also works without an accelerator: describe a chamber from simple parts or an STL
 file, say where gas enters and where it is pumped, and get the pressure everywhere on the
-wall and inside, in free molecular flow and steady state.
+wall and inside, in free molecular flow, in the steady state or against time.
 
 ```bash
 pip install "shinku-sim[plot]"
@@ -35,7 +35,8 @@ Unknown entries are errors.
 | - stl | `file`, `scale` to metres (default: `length_unit`). Closed surface, normals outwards |
 | `[[mark]]` | `tag`, `center`, `size` (a radius or three sides), `of`: gives part of a surface its own tag |
 | `[[pump]]` | `tag`, or `center` and `radius`; `speed = {N2 = 300}` or `sticking = {N2 = 0.01}`; `name` |
-| `[[gas]]` | `tag`, or `center` and `radius`; `rate` [Pa m^3/(s m^2)] or `total` [Pa m^3/s] by gas; `name`; for a warm surface `energy` [kJ/mol] of desorption, `temperature` [K] and `reference` [K] of the rate (default: that of the model) |
+| `[[gas]]` | `tag`, or `center` and `radius`; `rate` [Pa m^3/(s m^2)] or `total` [Pa m^3/s] by gas; `name`; for a warm surface `energy` [kJ/mol] of desorption, `temperature` [K] and `reference` [K] of the rate (default: that of the model); `decay` for `[pump_down]`, see below |
+| `[pump_down]` | `until` [s], `from` [s], `per_decade` (10), `start = {N2 = 0.01}` [Pa], `off = ["name of a pump"]`: pressure against time instead of the steady state |
 | `[[line]]` | `name`, `from`, `to`, `n`: pressure along a straight line |
 | `[[curve]]` | `name`, `points = [[x, y, z], ...]` or `file` (x, y, z in columns), `n` or `step`, `smooth`: pressure along straight pieces from point to point, or (`smooth = true`) a smooth curve through them |
 | `[wall_temperature]` | `tag = K` for every surface that is colder or warmer than `temperature` in `[model]`, for example `shield = 77` |
@@ -105,6 +106,34 @@ with its temperature. The balance counts molecules and stays the same; pressures
 - Speeds of pumps and gas loads in Pa m³/s refer to the `temperature` of the model, whatever the surface. How much a cold
   surface pumps is not calculated: give its `sticking`.
 
+## Pumping down, and other changes in time
+
+`pump_down` follows the pressure in time: the gas of the volume, gas loads that fall, the rise with closed pumps.
+
+```python
+from shinku.kiryu.gas import Diffusion, PowerLaw
+from shinku.kiryu.pumpdown import pump_down
+
+m.outgassing({"main": {"H2O": 5e-6}}, name="water", law=PowerLaw(1.0))       # rate one hour after the start
+m.outgassing({"main": {"H2": 1e-7}}, name="hydrogen", law=Diffusion(1e-3, 5e-16))
+h = pump_down(m, np.geomspace(0.01, 1e6, 100), start={"N2": 0.01})           # times [s], first pressure [Pa]
+h.mean()["total"], h.at((0, 0, 0.2))["H2O"]     # [Pa] for every time: on the wall, at points inside
+h.state(3600).report()                          # everything at one time, as from m.solve()
+rise = pump_down(m, [1, 10, 100], start=h, off="turbo")                      # pump closed; its time starts at 0
+```
+
+- **Laws** are factors on the rate against the time. `PowerLaw(power)` is $(t/1\,\mathrm{h})^{-\text{power}}$, with a power near 1 usual for
+  water from metal that was not baked. `Diffusion(thickness, diffusivity)` is gas dissolved in the wall, such as hydrogen in steel: first
+  $t^{-1/2}$, then exponential. `at` changes the time of the given rate. Before `hold` (60 s) both stay constant. Any function
+  of the time [s] will do. Without a law the load is constant.
+- In the input file: `decay = {power = 1}` or `decay = {thickness = 1, diffusivity = 5e-16}` in `[[gas]]` (thickness in the length unit of the file,
+  diffusivity in m²/s), with `at` and `hold` [s]. The folder then has `history.csv` and a figure; the other results are those of
+  the last time.
+- **What is calculated:** the balance of every cell with the gas that is on its way between the walls, so that long tubes take the time
+  they need to empty. Changes within a single flight across the chamber (milliseconds) are not resolved.
+- **What is not:** water that sticks to the wall and is freed again. This is what makes the load fall as $1/t$, and it depends on the pump. The law
+  is an input, from a measurement on a similar chamber. The first part of a real pump-down, above about 1e-3 Pa, is not molecular either.
+
 ## Conductance and effective speed
 
 `shinku.kiryu.conductance`:
@@ -131,7 +160,7 @@ strong pump results carry the uncertainty of what the catalogue speed means.
 
 `shinku.kiryu.line.Line` solves long lines in one dimension from `duct`, in milliseconds.
 
-Examples from the textbook, from the orifice to vessels at different temperatures, are in [textbook.md](textbook.md).
+Examples from the textbook, from the orifice to pumping a vessel down, are in [textbook.md](textbook.md).
 
 ## Accuracy
 
@@ -152,9 +181,12 @@ Examples from the textbook, from the orifice to vessels at different temperature
 - Without a pump the pressure is the same everywhere, also around an obstacle.
 - Two vessels at 293 K and 77 K without flow between them: pressures in the ratio of the square roots of the temperatures.
 - Directions behind tubes of 0.5 to 10 diameters against the formula of Clausing.
+- Pumping down: a tube of 10 diameters, closed at one end, against 150,000 molecules followed in time by a separate program: gas left after 2 to
+  24 ms (64% to 2%) within 1% of the gas left at the start, and at the end within the statistics (2%), with cells of a quarter of the radius. With
+  closed pumps the pressure rises as gas load over volume within 0.5%.
 
 ## Limits
 
 Free molecular flow (mean free path much longer than the chamber: below about 1e-3 Pa for
-0.1 m to 1 m), steady state, diffuse re-emission. No thin walls without
+0.1 m to 1 m), diffuse re-emission. No thin walls without
 thickness, no perforated plates inside a chamber (use a port).

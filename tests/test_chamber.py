@@ -33,9 +33,11 @@ from shinku.kiryu.conductance import (  # noqa: E402
     tube_intensity,
     tube_transmission,
 )
-from shinku.kiryu.gas import mean_speed  # noqa: E402
+from shinku.kiryu.gas import Diffusion, PowerLaw, mean_speed  # noqa: E402
 from shinku.kiryu.line import Line  # noqa: E402
 from shinku.kiryu.model import Model, write_profile  # noqa: E402
+from shinku.kiryu.pumpdown import pump_down  # noqa: E402
+from shinku.kiryu.pumpdown import volume as inside  # noqa: E402
 from shinku.kiryu.solve import view  # noqa: E402
 
 
@@ -464,3 +466,137 @@ def test_example_of_transpiration(tmp_path):
     text = example("transpiration", tmp_path, 128)
     ratio = [float(x) for x in re.findall(r"on the wall (\S+),", text)]
     assert ratio == pytest.approx([np.sqrt(77 / 293.15)] * 2, abs=2e-3)
+
+
+def test_laws_of_outgassing():
+    assert PowerLaw(1.0)(36000) == pytest.approx(0.1) and PowerLaw(1.0)(1) == PowerLaw(1.0)(60)
+    wall = Diffusion(1e-3, 1e-10, hold=1e-3)
+    assert wall(3600) == pytest.approx(1)
+    # early: a half space; the two series agree where they meet
+    assert wall.rate(10, 2.0) == pytest.approx(2 * np.sqrt(1e-10 / (np.pi * 10)), rel=1e-3)
+    before, after = (wall.rate(3000 * (1 + d), 1.0) for d in (-1e-9, 1e-9))
+    assert before == pytest.approx(after, rel=1e-6)
+    # all the gas comes out
+    t = np.r_[0, np.geomspace(1e-3, 1e6, 4000)]
+    assert trapezoid(wall.rate(t, 5.0), t) == pytest.approx(5.0 * 1e-3, rel=2e-3)
+    with pytest.raises(ValueError):
+        Diffusion(1e-3, 0.0)
+
+
+def vessel(speed=0.02):
+    m = Model(Chamber(24).pipe("main", 0.3, 0.3, ends=("pump", None)), 0.06, n_rays=256)
+    return m.pump("p", "pump", speed={"N2": speed, "H2O": speed})
+
+
+def test_pumping_down():
+    m = vessel()
+    V = inside(m)
+    assert V == pytest.approx(0.3 * 12 * np.sin(np.pi / 12) * 0.15**2, rel=0.01)
+    m.outgassing({"main": {"H2O": 5e-6}}, law=PowerLaw(1.0))
+    m.leak("valve", {"N2": 1e-9}, tag="main")
+    t = np.r_[0, 1, 5, 10, 1e3, 1e5]
+    h = pump_down(m, t, start={"N2": 0.01})
+    p = h.mean()
+    assert p["N2"][0] == pytest.approx(0.01)
+    leak = 1e-9 / 0.02
+    want = leak + (0.01 - leak) * np.exp(-t[:4] * 0.02 / V)
+    np.testing.assert_allclose(p["N2"][:4], want, rtol=0.02)
+    # late: gas load over speed, and the constant leak
+    load = 5e-6 * m.area("main") * PowerLaw(1.0)(t[4:])
+    np.testing.assert_allclose(p["H2O"][4:], load / 0.02, rtol=0.01)
+    np.testing.assert_allclose(p["N2"][4:], m.solve().wall("N2").mean(), rtol=1e-3)
+    r = h.state(1e3)
+    k = {q[1]: q[3] for q in r.balance() if q[0] == "H2O"}
+    assert k["source"] == pytest.approx(load[0], rel=1e-6)
+    assert k["source"] + k["volume"] == pytest.approx(k["pump"]) and k["volume"] > 0
+    middle = [[0, 0, 0.15]]
+    np.testing.assert_allclose(h.at(middle)["total"][-1], h.state().at(middle)["total"])
+    assert "gas in the chamber" in r.report()
+
+
+def test_rise_with_the_pump_closed():
+    m = vessel()
+    m.outgassing({"main": {"N2": 1e-6}})
+    steady = m.solve()
+    # nothing changes from the steady state; then the pump is closed
+    mean = m.exchange.area @ steady.wall() / m.exchange.area.sum()
+    np.testing.assert_allclose(pump_down(m, [1, 100], start=steady).mean()["N2"], mean, rtol=1e-6)
+    h = pump_down(m, [10, 100], start=steady, off="p")
+    p = h.mean()["N2"]
+    assert (p[1] - p[0]) / 90 == pytest.approx(1e-6 * m.area("main") / inside(m), rel=5e-3)
+    assert h.state()["N2"].pumped == {"p": 0.0}
+    again = pump_down(m, [200], start=h)
+    assert again.mean()["N2"][0] == pytest.approx(steady.wall().mean(), rel=0.01)
+    # a valve that opens after 5 s
+    m.leak("valve", {"H2O": 1e-6}, tag="main", law=lambda t: float(t >= 5))
+    p = pump_down(m, [4, 5, 6, 60], breaks=[5]).mean()["H2O"]
+    assert p[0] == p[1] == 0 and p[3] == pytest.approx(1e-6 / 0.02, rel=0.02)
+    rate = 0.02 / inside(m)
+    assert p[2] == pytest.approx(1e-6 / 0.02 * (1 - np.exp(-rate)), rel=0.02)
+
+
+def test_wrong_input_of_a_pump_down():
+    m = vessel()
+    with pytest.raises(ValueError, match="no gas"):
+        pump_down(m, [1])
+    with pytest.raises(ValueError, match="increase"):
+        pump_down(m, [2, 1], start={"N2": 1e-3})
+    with pytest.raises(ValueError, match="no pump"):
+        pump_down(m, [1], start={"N2": 1e-3}, off="q")
+    with pytest.raises(ValueError, match="0 or more"):
+        pump_down(m, [1], start={"N2": -1})
+    with pytest.raises(ValueError, match="another model"):
+        pump_down(m, [1], start=pump_down(vessel(), [1], start={"N2": 1e-3}))
+    with pytest.warns(UserWarning, match="no free molecular flow"):
+        pump_down(m, [1], start={"N2": 10})
+    m.outgassing({"main": {"N2": 1e-6}}, law=lambda t: -1)
+    with pytest.raises(ValueError, match="law of a gas load"):
+        pump_down(m, [1])
+
+
+def test_a_tube_empties():
+    # molecules left in a tube of 20 x 200 mm, closed at one end, after 2 ... 24 ms: 150 000
+    # molecules with Maxwell speeds followed by a separate program (293.15 K, N2)
+    t = np.array([0, 2, 6, 12, 24]) * 1e-3
+    want = np.array([1, 0.6375, 0.3381, 0.1325, 0.0205])
+    m = Model(Chamber().pipe("t", 0.02, 0.2, ends=("pump", None)), 0.004, n_rays=512)
+    h = pump_down(m.pump("p", "pump", sticking=1.0), t, start={"N2": 1e-3})
+    left = h.leaving["N2"] @ m.exchange.flight
+    np.testing.assert_allclose(left / left[0], want, atol=0.01)
+
+
+def test_pump_down_in_the_input_file(tmp_path, capsys):
+    f = tmp_path / "c.toml"
+    text = """
+        [model]
+        size = 0.02
+        rays = 128
+        [[part]]
+        name = "main"
+        shape = 0.1
+        length = 0.2
+        ends = ["pump", "far"]
+        [[pump]]
+        tag = "pump"
+        speed = {N2 = 0.01, H2O = 0.01}
+        [[gas]]
+        tag = "main"
+        rate = {H2O = 1e-6}
+        """
+    f.write_text(text + "decay = {power = 1}\n[pump_down]\nuntil = 1e4\nstart = {N2 = 0.01}\n")
+    assert main([str(f), "-o", str(tmp_path / "out")]) == 0
+    assert "state after 10000 s" in (tmp_path / "out" / "report.txt").read_text()
+    q = np.genfromtxt(tmp_path / "out" / "history.csv", delimiter=",", names=True)
+    assert q["time_s"][-1] == 1e4 and q["p_H2O_Pa"][-1] < 0.2 * q["p_H2O_Pa"][-10]
+    for bad in ("decay = {}", "decay = {power = 1, thickness = 1}", "decay = {thickness = 1}",
+                "decay = {power = 1, at = 0}", "[pump_down]", "[pump_down]\nuntil = 1\nfrom = 2"):
+        f.write_text(text + bad + "\n")
+        assert main([str(f), "-o", str(tmp_path / "out")]) == 1, bad
+    capsys.readouterr()
+
+
+def test_example_of_pumping_down(tmp_path):
+    text = example("pump_down", tmp_path, 128)
+    volume_over_speed, fall = (float(x) for x in re.findall(r"(?:V/S =|1/e in) (\S+) s", text))
+    assert fall == pytest.approx(volume_over_speed, rel=0.02)
+    assert re.findall(r"s +\S+ +(H2O|H2|N2) ", text)[0] == "H2O"

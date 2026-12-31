@@ -101,6 +101,22 @@ def plot_wall_map(patches, pressure, ax=None, unit="Pa", chamber=0, title=None):
     return style(ax, "s [m]", "angle [deg]", title, grid=None)
 
 
+def plot_history(history, ax=None, unit="Pa", title=None):
+    """Mean pressure on the wall against time, total and by gas, of a ``pumpdown.History``."""
+    ax, f = new_axes(ax), UNITS[unit]
+    p, t = history.mean(), history.time
+    if len(p) > 2:
+        ax.plot(t, f * p["total"], color=INK, lw=2.2, label="total")
+    for color, g in zip(SERIES, history.leaving):
+        ax.plot(t, f * p[g], color=color, lw=1.5, label=g)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    top = f * p["total"].max()
+    ax.set_ylim(max(ax.get_ylim()[0], 1e-12 * top), None)
+    ax.legend(frameon=False)
+    return style(ax, "time [s]", f"mean pressure on the wall [{unit}]", title)
+
+
 def plot_balance(result, ax=None, title=None):
     """Where each gas goes: the share of every pump."""
     rows = [r for r in result.balance() if r[1] == "pump"]

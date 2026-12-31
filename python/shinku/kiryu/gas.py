@@ -45,6 +45,55 @@ class Yield:
         return np.maximum(self.eta0 * d**-self.alpha, self.floor)
 
 
+@dataclass(frozen=True)
+class PowerLaw:
+    """A gas load that falls as time^-power, relative to its value at the time ``at`` [s]:
+    a law for ``Model.outgassing``. A power near 1 is usual for water from metal that was
+    not baked. Before the time ``hold`` [s] the load stays constant."""
+
+    power: float = 1.0
+    at: float = 3600.0
+    hold: float = 60.0
+
+    def __post_init__(self):
+        if not (self.at > 0 and self.hold > 0 and np.isfinite(self.power)):
+            raise ValueError("PowerLaw: times above 0 s")
+
+    def __call__(self, time):
+        return (np.maximum(time, self.hold) / self.at) ** -self.power
+
+
+@dataclass(frozen=True)
+class Diffusion:
+    """Gas that diffuses out of a wall in which it was evenly dissolved, such as hydrogen in
+    steel, relative to its value at the time ``at`` [s]: a law for ``Model.outgassing``. It
+    falls as time^-1/2, then exponentially when the wall runs empty. thickness [m]: of the
+    wall if the gas leaves only on the vacuum side, half of it if it leaves on both.
+    diffusivity [m^2/s] at the temperature of the wall. Constant before ``hold`` [s]."""
+
+    thickness: float
+    diffusivity: float
+    at: float = 3600.0
+    hold: float = 60.0
+
+    def __post_init__(self):
+        if not min(self.thickness, self.diffusivity, self.at, self.hold) > 0:
+            raise ValueError("Diffusion: all values above 0")
+
+    def rate(self, time, content):
+        """Gas load [Pa m^3/(s m^2)] of a wall that held ``content`` [Pa m^3 per m^3]."""
+        x = self.diffusivity * np.maximum(np.asarray(time, dtype=float), self.hold) \
+            / self.thickness**2
+        n = np.arange(12).reshape(-1, *[1] * x.ndim)
+        early = (1 + 2 * np.sum((-1.0) ** (n + 1) * np.exp(-(n + 1) ** 2 / x), axis=0)) \
+            / np.sqrt(np.pi * x)
+        late = 2 * np.sum(np.exp(-((n + 0.5) * np.pi) ** 2 * x), axis=0)
+        return content * self.diffusivity / self.thickness * np.where(x < 0.3, early, late)
+
+    def __call__(self, time):
+        return self.rate(time, 1.0) / self.rate(self.at, 1.0)
+
+
 # Straight lines in log scale through measured yields, read from the figures of a
 # talk by M. Ady, J. Carter and R. Kersevan (3rd FCC-ee MDI meeting, 2019), who drew
 # them through the data of C. L. Foerster et al. (extruded aluminium; extruded OFHC

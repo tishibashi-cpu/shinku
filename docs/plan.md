@@ -45,7 +45,8 @@ Not promised, and in no fixed order.
   roughness on two scales or with a direction; diffraction at low photon energies.
 - **Heat:** temperatures that change with time; thermal conductivity that depends on the
   temperature; absorption depth of hard photons; output for finite-element programs.
-- **Kiryu:** different temperatures along an accelerator (chambers have them); pump-down; saturation of getters in three
+- **Kiryu:** different temperatures along an accelerator (chambers have them); water that sticks and
+  is freed again during a pump-down; saturation of getters in three
   dimensions (along a line: `shinku.research`); STEP files as input; screens with many openings
   inside a chamber.
 - **Kagero:** scattered particles followed from a displaced closed orbit; magnet errors of measured
