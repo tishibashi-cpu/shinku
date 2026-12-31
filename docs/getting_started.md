@@ -107,6 +107,11 @@ shinku run examples/run/ring.toml -o ring_out   # about a minute
 This traces the light of a bend of an invented ring, with reflections, and computes the gas and the
 pressure on the wall and along the beam. The input file is explained in [run.md](run.md).
 
+The example leaves the side chamber open at both ends, s = 12.6 m and 15.4 m, and says so in warnings. A note at the
+end tells that from some points only 99.9 % of the directions end on a wall, so the pressure there comes out too
+low. This percentage describes the geometry; it is no limit for the error of the pressure. In your own wall, close
+openings that are not meant.
+
 For the beam lifetime of an invented ring:
 
 ```bash
@@ -132,7 +137,9 @@ not change what Shinku asks.
 - Another version of Shinku may ask differently. For calculations that must run again in some years, keep
   the version of Shinku together with the folder.
 - After changing to another build of SAD, use a new folder: a saved answer is used even if this SAD would
-  give another one. Failed runs are not saved. `shinku-sadcheck` always runs SAD.
+  give another one. Failed runs are not saved.
+- `shinku-sadcheck` ignores `SHINKU_SAD_SAVED`. It has its own memory of results for each SAD executable; `shinku-sadcheck
+  --no-cache` repeats both checks.
 - Each file (JSON, compressed with gzip) holds the complete script with the lattice, what SAD printed, and the files it wrote. Treat the folder
   as confidential if the lattice is.
 

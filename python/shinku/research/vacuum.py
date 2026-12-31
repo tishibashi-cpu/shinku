@@ -67,13 +67,24 @@ class Observation:
     error: np.ndarray         # their standard deviations, independent of each other
 
 
-def _deviations(jacobian):
-    """Standard deviations of the parameters in the linear approximation; inf: not determined."""
+class _Errors(NamedTuple):
+    std: np.ndarray             # of the parameters, linear approximation; inf: not determined
+    covariance: np.ndarray      # nan unless all are determined
+    rank: int
+    singular: np.ndarray        # one for each parameter, largest first
+
+
+def _errors(jacobian):
+    """From one decomposition of the jacobian. Its normal matrix has the square of the condition
+    number, and its inverse is lost when two readings are nearly proportional."""
     _, s, v = np.linalg.svd(jacobian, full_matrices=True)
     s = np.r_[s, np.zeros(len(v) - len(s))]
     known = s > s.max() * max(jacobian.shape) * np.finfo(float).eps
-    var = np.sum((v[known] / s[known, None]) ** 2, axis=0)
-    return np.where(np.any(np.abs(v[~known]) > 1e-8, axis=0), np.inf, np.sqrt(var))
+    b = v[known].T / s[known]
+    std = np.sqrt(np.sum(b**2, axis=1))
+    std[np.any(np.abs(v[~known]) > 1e-8, axis=0)] = np.inf
+    cov = b @ b.T if known.all() else np.full((len(v), len(v)), np.nan)
+    return _Errors(std, cov, int(known.sum()), s)
 
 
 def reconstruct(observations, start, *, prior=None, prior_error=None):
@@ -91,8 +102,11 @@ def reconstruct(observations, start, *, prior=None, prior_error=None):
     ``pressures``  [observation][gas], per cell [Pa]
     ``predictions``  the readings that belong to x, per observation
     ``data_jacobian``  d(reading)/dx divided by the error of the reading, all observations in a row
-    ``singular_values``  of data_jacobian: 1 / value is the error of one combination of parameters
-    ``data_rank``  its rank
+    ``singular_values``  of data_jacobian, one for each parameter, largest first: 1 / value is the
+        error of one combination of parameters
+    ``data_condition``  the largest over the smallest of them; inf: some combination is not determined
+    ``data_rank``  the rank of data_jacobian: how many combinations the readings determine
+    ``rank``  the same for the readings and the prior together
     ``identifiable``  whether the rank is full. This is a local statement and does not say that the
         errors are small: look at ``data_std``
     """
@@ -155,11 +169,10 @@ def reconstruct(observations, start, *, prior=None, prior_error=None):
         raise RuntimeError(result.message)
     _, every, j, result.pressures, result.predictions = evaluate(result.x)
     result.data_jacobian = j
-    result.std, result.data_std = _deviations(every), _deviations(j)
-    result.covariance = (np.linalg.inv(every.T @ every) if np.isfinite(result.std).all()
-                         else np.full((len(x0), len(x0)), np.nan))
-    result.data_rank = np.linalg.matrix_rank(j)
-    result.singular_values = np.linalg.svd(j, compute_uv=False)
+    result.std, result.covariance, result.rank, _ = _errors(every)
+    result.data_std, _, result.data_rank, s = _errors(j)
+    result.singular_values = s
+    result.data_condition = s[0] / s[-1] if result.data_rank == len(x0) else np.inf
     result.identifiable = result.data_rank == len(x0)
     return result
 

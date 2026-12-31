@@ -9,7 +9,9 @@ myst:
 `benchmarks/run.py` compares Kosen (Shinku's synchrotron light) with theory, with
 SAD's `PhotonList` and with synrad3d. All cases are invented: a single bend, and the ring of
 `examples/test_ring` with a chamber that has a mask, a taper, steps and an
-antechamber. The tables below are its output (2026-12-24 to 2026-12-27).
+antechamber. The tables below are its output (2026-12-24 to 2026-12-27, Shinku 0.1.0,
+default seeds). `analytic` and `sad` were repeated on 2026-12-31 with Shinku 0.2.2 and SAD from the tag
+[shinku-0.1.3](sad_build.md): all rows within their limits.
 
 ```bash
 python3 benchmarks/run.py analytic

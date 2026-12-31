@@ -13,7 +13,7 @@ import time
 import warnings
 import zipfile
 import zlib
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
 import numpy as np
@@ -56,6 +56,8 @@ class Run(Result):
     fine: object = None             # the narrower patches on which photons per area are counted,
     photons_fine: np.ndarray = None     # the photons of this beam on them [1/s],
     fine_to: np.ndarray = None      # and the patch under each of their strips
+    beam: object = None             # its size at the sources (``kosen.beam.Beam``)
+    made: str = ""                  # the versions of Shinku and SAD that computed the light
     folder: object = "."            # where the relative paths of the input start
 
     def report(self) -> str:
@@ -192,9 +194,21 @@ def _surfaces(d, folder):
     return out if "default" in out else out | {"default": Surface()}
 
 
-def _light(r, d, folder, text, lit, say):
-    """Direct and reflected light as ``Deposits``: (absorbed, direct, arriving)."""
+def _beam(r, d, text, say):
+    """The size of the beam at the sources, or None."""
     from .kosen.beam import beam_sigma
+    b = d["beam"]
+    if b["size"] == "none":
+        return None
+    say("beam size (SAD)")
+    em = None if b["size"] == "equilibrium" else \
+        (b["size"].get("emit_x"), b["size"].get("emit_y"), None)
+    return beam_sigma(text, r.sources, r.table, d["lattice"].get("line"), em,
+                      radiation=d["lattice"]["radiation"])
+
+
+def _light(r, d, folder, lit, say):
+    """Direct and reflected light as ``Deposits``: (absorbed, direct, arriving)."""
     from .kosen.direct import direct_light
     from .kosen.light import sources_in
     from .kosen.post import deposits
@@ -204,16 +218,9 @@ def _light(r, d, folder, text, lit, say):
     select = sources_in(r.sources.s, lit, r.table.s[-1])
     if not np.any(r.sources.power[select] > 0):
         r.notes.append("no magnet in the range emits light")
-    beam = None
-    if b["size"] != "none":
-        say("beam size (SAD)")
-        em = None if b["size"] == "equilibrium" else \
-            (b["size"].get("emit_x"), b["size"].get("emit_y"), None)
-        beam = beam_sigma(text, r.sources, r.table, d["lattice"].get("line"), em,
-                          radiation=d["lattice"]["radiation"])
     say("direct light")
     hits = direct_light(r.sources, r.table, r.scene, b["current"], select, li["spacing"],
-                        beam=beam, seed=li["seed"], reverse=b["direction"] == "-s",
+                        beam=r.beam, seed=li["seed"], reverse=b["direction"] == "-s",
                         method=li["method"])
     light = hits
     if li["reflection"]:
@@ -235,8 +242,8 @@ COLUMNS = ("s", "x", "y", "power", "photons", "order", "source", "history", "tag
            "triangle")
 
 
-def _save_light(path, key, light):
-    cols = {}
+def _save_light(path, key, light, made=""):
+    cols = {"made": np.array(made)}
     for name, q in zip(("absorbed", "direct", "arriving"), light):
         for c in COLUMNS:
             a = getattr(q, c)
@@ -278,6 +285,30 @@ def _saved(path, key):
         return False
 
 
+def _made(path):
+    """What computed the light that is kept in a file."""
+    try:
+        with np.load(path, allow_pickle=False) as z:
+            return str(z["made"])
+    except _CACHE_ERRORS:
+        return ""
+
+
+def _program():
+    """This version of Shinku and the SAD in use, for the report."""
+    from . import __version__
+    from .sad import SadError, find_sad
+    from .sadcheck.cache import fingerprint
+    try:
+        key = fingerprint(find_sad())
+        sad = f"SAD {key.split('-')[1][:16]}" if key else "SAD without a visible binary"
+    except (SadError, OSError):
+        sad = "no SAD"
+    if os.environ.get("SHINKU_SAD_SAVED"):
+        sad += ", saved answers in use"
+    return f"Shinku {__version__}, {sad}"
+
+
 def _load_light(path, key, r):
     from .kosen.post import Deposits
     try:
@@ -295,9 +326,19 @@ def _load_light(path, key, r):
         return None
 
 
-def _key(d, texts, scene):
-    """What the light depends on. With the triangles of the wall: the hits are kept by their
-    numbers, which another version of Shinku may give in another order."""
+def _numbers(x):
+    """All numbers of a dataclass such as ``ElementTable``, for a hash."""
+    for f in fields(x):
+        v = getattr(x, f.name)
+        for k, a in sorted(v.items()) if isinstance(v, dict) else [("", v)]:
+            yield f"{f.name} {k}".encode()
+            yield json.dumps(a).encode() if isinstance(a, list) else np.asarray(a).tobytes()
+
+
+def _key(d, texts, scene, table=None, sources=None):
+    """What the light depends on, without the size of the beam. With the triangles of the wall: the
+    hits are kept by their numbers, which another version of Shinku may give in another order. With
+    the numbers from SAD: another build can give others for the same lattice."""
     used = {k: d[k] for k in ("lattice", "beam", "wall", "light", "surface", "parts")}
     used["beam"] = {k: v for k, v in used["beam"].items() if k != "bunches"}
     names = {q.get("part") for q in d["surface"]}
@@ -307,7 +348,16 @@ def _key(d, texts, scene):
         v, f, _ = scene.parts[ob[1]]
         out.update(np.round(np.asarray(v, dtype=float), 9).tobytes())
         out.update(np.asarray(f, dtype=np.int64).tobytes())
+    for x in (table, sources):
+        for b in _numbers(x) if x is not None else ():
+            out.update(b)
     return out.hexdigest()
+
+
+def _with_beam(key, beam):
+    if beam is None:
+        return key
+    return hashlib.sha256(key.encode() + np.asarray(beam.sigma5).tobytes()).hexdigest()
 
 
 # ---- gas ----
@@ -767,26 +817,33 @@ def _lit(data, folder, out, say, known=None) -> Run:
         raise InputError("[wall] range below 0: the wall must cover the whole ring")
     r.sources, _ = build_sources(r.table)
     r.scene, lit = _build_scene(d, r.wall, r.table, r.notes)
-    key = _key(d, [text, wall_text, *extra], r.scene)
+    r.optics_key = _key(d, [text, wall_text, *extra], r.scene, r.table, r.sources)
+    # with the same optics from SAD as in the last run of this case, the beam is the same too
+    r.beam = known.beam if known is not None and known.optics_key == r.optics_key else \
+        _beam(r, d, text, say)
+    key = _with_beam(r.optics_key, r.beam)
     light = None
+    r.made = _program()
     if known is not None and known.key == key:
         say("light: from the last run")
         light = known.light, known.direct, known.arriving
+        r.made = known.made
         if out is not None and d["output"]["save_light"] and not _saved(
                 Path(out) / "light" / "light.npz", key):
             (Path(out) / "light").mkdir(parents=True, exist_ok=True)
-            _save_light(Path(out) / "light" / "light.npz", key, light)
+            _save_light(Path(out) / "light" / "light.npz", key, light, r.made)
     elif out is not None and d["output"]["save_light"]:
         light = _load_light(Path(out) / "light" / "light.npz", key, r)
         if light:
             say("light: from the last run")
+            r.made = _made(Path(out) / "light" / "light.npz") or "an unknown version"
             r.notes.append("the light was read from the last run; nothing that it depends on "
                            "has changed")
     if light is None:
-        light = _light(r, d, folder, text, lit, say)
+        light = _light(r, d, folder, lit, say)
         if out is not None and d["output"]["save_light"]:       # at once: it took the longest
             (Path(out) / "light").mkdir(parents=True, exist_ok=True)
-            _save_light(Path(out) / "light" / "light.npz", key, light)
+            _save_light(Path(out) / "light" / "light.npz", key, light, r.made)
     r.light, r.direct, r.arriving = light
     r.key = key
     r.files = {d["lattice"]["file"]: text, d["wall"]["file"]: wall_text}
@@ -822,6 +879,8 @@ def _report_light(r):
     out.append(f"beam {b['current']:g} A, direction {b['direction']}, wall from {lo:g} to {hi:g} m")
     for name, text in getattr(r, "files", {}).items():
         out.append(f"{name}: sha256 {hashlib.sha256(text.encode()).hexdigest()[:16]}")
+    if r.made:
+        out.append(f"light: {r.made}, seed {d['light']['seed']}")
     out += ["", f"light                    absorbed [W]   +- [W]   direct [W]  photons above "
             f"{r.light.e_min:g} eV [1/s]"]
     for k, (a, c) in _regions(d).items():
@@ -907,7 +966,7 @@ def write(r: Run, out, folder="."):
     _table(out / "light/by_magnet.csv", ["region", "magnet", "power_W", "error_W", "photons_per_s",
                                          "fraction"], rows)
     if d["output"]["save_light"] and not _saved(out / "light/light.npz", r.key):
-        _save_light(out / "light/light.npz", r.key, (r.light, r.direct, r.arriving))
+        _save_light(out / "light/light.npz", r.key, (r.light, r.direct, r.arriving), r.made)
     if d["output"]["photon_list"]:
         q = r.light
         _table(out / "light/photons.csv", ["s_m", "x_m", "y_m", "reflections", "power_W",

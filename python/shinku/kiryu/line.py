@@ -15,6 +15,12 @@ from scipy.sparse import coo_array, diags
 from scipy.sparse.linalg import spsolve
 
 
+def _checked(value, name):
+    if not np.all(np.isfinite(value) & (np.asarray(value) >= 0)):
+        raise ValueError(f"{name} must be finite and not negative")
+    return value
+
+
 class Line:
     """edges: borders of the cells [m]; duct: conductance times length [m^4/s], one
     number or one per cell. Speeds and gas are for one gas, or for N2 equivalent. ring: the
@@ -22,6 +28,8 @@ class Line:
 
     def __init__(self, edges, duct, ring=False):
         self.edges = np.asarray(edges, dtype=float)
+        if self.edges.ndim != 1 or len(self.edges) < 2 or not np.isfinite(self.edges).all():
+            raise ValueError("edges must be two or more finite numbers")
         if np.any(np.diff(self.edges) <= 0):
             raise ValueError("edges must increase")
         self.ring = ring                            # the last cell touches the first
@@ -40,25 +48,32 @@ class Line:
             out = np.zeros(len(self.s))
             out[min(np.searchsorted(self.edges, s, side="right") - 1, len(out) - 1)] = value
             return out
+        if not s[0] <= s[1]:
+            raise ValueError(f"a range must go up: {tuple(s)}")
         cut = np.minimum(self.edges[1:], s[1]) - np.maximum(self.edges[:-1], s[0])
         return value * np.maximum(cut, 0.0)
 
     def pump(self, speed, s):
         """At a place s: speed [m^3/s]; over a range (s0, s1): speed per metre."""
-        self.speed += self._put(speed, s)
+        self.speed += self._put(_checked(speed, "speed"), s)
         return self
 
     def source(self, rate, s):
         """Gas at a place [Pa m^3/s], or per metre over a range."""
-        self.gas += self._put(rate, s)
+        self.gas += self._put(_checked(rate, "gas"), s)
         return self
 
     def solve(self):
-        """Pressure in the middle of the cells [Pa]."""
+        """Pressure in the middle of the cells [Pa]. For a difference of two states, whose gas can be
+        negative, solve with ``matrix()``."""
+        _checked(self.gas, "gas")
         return spsolve(self.matrix(), self.gas)
 
     def matrix(self):
         """Return the cell balance matrix in CSC format [m^3/s]."""
+        _checked(self.speed, "speed")
+        if not np.all(_checked(self.duct, "duct") > 0):
+            raise ValueError("duct must be above 0")
         if not np.any(self.speed > 0):
             raise ValueError("nothing pumps: there is no steady state")
         half = self.length / (2 * self.duct)

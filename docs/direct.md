@@ -124,7 +124,9 @@ canonical in a solenoid region).
   the error of a quasi-Monte Carlo integral (about the inverse of the
   number of emission points).
 
-The result has no seed dependence except through the particle slices.
+The result has no seed dependence except through the particle slices, whose sequence is shifted by
+`seed`. The Monte Carlo mode ([below](#monte-carlo)) depends on the seed everywhere. Record the
+method and the seed when comparing runs.
 
 Rays and memory: on the interaction regions of two real rings (outside the
 repository) the default 8 rays agree with 7 x 7 nodes without a bias. Shifts

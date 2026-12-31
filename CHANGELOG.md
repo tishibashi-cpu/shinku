@@ -10,6 +10,19 @@ second number.
 - `shinku.research.dynamics.forecast` can have getters that fill with gas and are activated again (`getter`, `capacity`, `taken`,
   `activated`); the bellows of the SuperKEKB example shows it.
 - Documentation: the gain by importance sampling, measured with 64 runs, is a factor of 2.7 in macro-photons, not 4.
+- Lifetime (`shinku-kagero`) and `shinku-kiryu factor`: gauges at the same place of the ring, also at 0 and at the
+  circumference, count as one with the mean of their factors. Before, the order of the lines in the table decided. A
+  pressure file with different values at 0 and at the circumference is no longer read with these two exchanged.
+- Infinite gauge readings are refused, with the file and the line.
+- `reconstruct`: errors and covariance come from one singular value decomposition. Before, the covariance was inexact, or
+  the calculation stopped, when two readings were nearly proportional. New: `rank` and `data_condition`.
+- `run_sad` with `SHINKU_SAD_SAVED`: a saved answer without one of the files asked for is not used; SAD runs again.
+- `shinku run`: light kept from an earlier run is traced again when SAD gives another orbit or beam size, as another build
+  may. `report.txt` names the versions of Shinku and SAD and the seed.
+- `shinku-sadcheck`: an incomplete memory of results is ignored, another build is seen with several architectures too, and
+  `--json` also answers when SAD cannot be started.
+- `shinku.kiryu.line.Line` refuses negative or non-finite gas, speeds and ducts.
+- The tests that need SAD run every week on GitHub with the recommended version of SAD.
 
 ## 0.2.1 (2026-12-31)
 

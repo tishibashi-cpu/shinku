@@ -1,0 +1,48 @@
+# The tests that need SAD, with the version of SAD that the documentation recommends.
+name: sad
+on:
+  schedule:
+    - cron: "17 18 * * 0"
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  SAD_TAG: shinku-0.1.3
+  SAD_COMMIT: 221a8dcabda1b35f74993450de1ff2cda3a8ca46
+jobs:
+  sad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get update && sudo apt-get install -y gfortran make bison
+      - name: Build SAD
+        run: |
+          set -o pipefail
+          git clone --depth 1 --branch "$SAD_TAG" https://github.com/tishibashi-cpu/SAD.git "$RUNNER_TEMP/SAD"
+          cd "$RUNNER_TEMP/SAD"
+          test "$(git rev-parse HEAD)" = "$SAD_COMMIT"
+          mkdir -p "obj/$(bin/HostArch)"
+          make -j4 all USE_X11=NO USE_TCLTK=NO USE_PYTHON=NO > build.log 2>&1 || { tail -50 build.log; exit 1; }
+          echo "SHINKU_SAD=$PWD/bin/gs" >> "$GITHUB_ENV"
+          echo "SHINKU_SAD_FIXED=$PWD/bin/gs" >> "$GITHUB_ENV"
+      - run: pip install ".[test]" pytest pytest-xdist
+      - name: Radiation of this SAD
+        run: shinku-sadcheck --no-cache
+      - name: Tests
+        env:
+          OMP_NUM_THREADS: 1
+        run: |
+          set -o pipefail
+          pytest -q -rs -n auto | tee tests.log
+          # with SAD there must be no test left out for want of it
+          ! grep -E "^SKIPPED.*(SAD not found|SHINKU_SAD(_FIXED)? not set)" tests.log
+      - name: Benchmarks and the first example
+        run: |
+          python benchmarks/run.py analytic
+          python benchmarks/run.py sad --particles 1000
+          shinku run examples/run/ring.toml -o "$RUNNER_TEMP/ring" | tee ring.log
+          grep -q "range  *3.33e-07  *4.38e-07  *9.11e-10  *7.72e-07" ring.log

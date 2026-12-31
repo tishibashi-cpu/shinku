@@ -33,15 +33,16 @@ class GaugeFit:
 
     def along(self, s, leave=False, values=None):
         """The factor on the calculated pressure at the places s. leave: at the gauges themselves,
-        each from the others only."""
+        each from the others only. Without ``smooth``, gauges at the same place count as one, with the
+        geometric mean of their factors."""
         y = np.log(self.ratio if values is None else values)
         if leave:
             s = self.s
         if self.smooth <= 0:
             if not leave:
-                return np.exp(_around(s, self.s, y, self.circumference))
+                return np.exp(_between(s, self.s, y, self.circumference))
             k = np.arange(len(y))
-            return np.exp([_around(s[i:i + 1], self.s[k != i], y[k != i], self.circumference)[0]
+            return np.exp([_between(s[i:i + 1], self.s[k != i], y[k != i], self.circumference)[0]
                            for i in k])
         d = np.atleast_1d(s)[:, None] - self.s
         if np.isfinite(self.circumference):
@@ -143,9 +144,11 @@ def _column(rows, name, path, *, pressure=False):
             bad = ~np.isfinite(data)
             if pressure:
                 bad |= data < 0
-            if bad.any():
-                i = np.flatnonzero(bad)[0]
-                raise InputError(f"{path}: invalid {name} at data row {i+1}: {data[i]}")
+        else:                   # nan: no reading
+            bad = np.isinf(data)
+        if bad.any():
+            i = np.flatnonzero(bad)[0]
+            raise InputError(f"{path}: invalid {name} at data row {i+1}: {data[i]}")
         return data
     except InputError:
         raise
@@ -156,13 +159,32 @@ def _column(rows, name, path, *, pressure=False):
 
 
 def _around(s, at, y, circumference):
-    """Linear interpolation on a closed ring."""
-    if np.isinf(circumference):
-        k = np.argsort(at, kind="stable")
-        return np.interp(s, at[k], y[k])
-    at = at % circumference
+    """Linear interpolation on a closed ring. Two values at one place are a step, in their order."""
     k = np.argsort(at, kind="stable")
-    return np.interp(s, at[k], y[k], period=circumference)
+    at, y = at[k], y[k]
+    if np.isinf(circumference):
+        return np.interp(s, at, y)
+    if at[-1] - at[0] > circumference * (1 + 1e-12):
+        at = at % circumference
+        k = np.argsort(at, kind="stable")
+        at, y = at[k], y[k]
+    # the last value is also in front of the first one, and the first one behind the last
+    return np.interp(at[0] + (s - at[0]) % circumference,
+                     np.r_[at[-1] - circumference, at, at[0] + circumference], np.r_[y[-1], y, y[0]])
+
+
+def _between(s, at, y, circumference):
+    """``_around`` for gauges: those at the same place (1 µm) count as one with the mean of y, so
+    that their order in the table does not matter."""
+    n = np.round(at / 1e-6).astype(np.int64)
+    if np.isfinite(circumference):
+        n %= round(circumference / 1e-6)
+    n, k = np.unique(n, return_inverse=True)
+    count = np.bincount(k)
+    if count.max() == 1:
+        return _around(s, at, y, circumference)
+    return _around(s, n * 1e-6, np.array([np.sort(y[k == i]).mean() for i in range(len(n))]),
+                   circumference)
 
 
 def _repeated(s, at, y, period):
@@ -182,6 +204,9 @@ def _located(logged, path):
     if not q:
         raise InputError(f"{path}: none of the gauges of {logged.file} is in it, such as "
                          f"{', '.join(logged.names[:3])}")
+    bad = [n for n, p in zip(logged.names, logged.pressure) if n in at and np.isinf(p)]
+    if bad:
+        raise InputError(f"{logged.file}: the reading of {bad[0]} is infinite")
     return np.array(q).T
 
 
@@ -253,7 +278,7 @@ def entry(r, s, circumference, folder=".", current=None) -> Entry:
             ok = p > 0
             if not ok.any():
                 raise InputError(f"{path}: no gauge has a pressure above 0")
-            p = _around(s, at[ok], p[ok], circumference)
+            p = _between(s, at[ok], p[ok], circumference)
         else:
             p = np.full(len(s), float(r["value"]))
         share = sum(r["gases"].values())

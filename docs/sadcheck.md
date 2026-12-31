@@ -6,11 +6,26 @@ number is not used: builds from different branches number their versions
 differently (e.g. 1.5.2k64 and 1.4.8k64), and old builds stay in use after a
 change.
 
-Results are remembered per SAD binary (SHA-256 of `obj/<arch>/sad1.exe`) in
-`~/.cache/shinku/sadcheck.json`; rebuilding SAD triggers a new check. The exit
-code is 0 if all checks agree with theory, 1 if one does not, 2 if SAD could
-not be run or a check gave no answer (`unknown`). In that case `--fix` applies
-nothing, and `--json` writes `null` for the missing value.
+Results are remembered per SAD binary (SHA-256 of `obj/<arch>/sad1.exe`, of all of them if several
+architectures were built) in `~/.cache/shinku/sadcheck.json`; rebuilding SAD triggers a new check, and
+so does an incomplete entry in this file. If only a script and no binary can be found, nothing is
+remembered. `--no-cache` repeats the checks in any case.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | all checks agree with theory |
+| 1 | at least one does not |
+| 2 | SAD was not found or could not be run, or a check gave no answer (`unknown`); `--fix` then applies nothing |
+
+`--json` prints one object in all three cases, here shortened:
+
+```json
+{"sad": "/path/to/SAD/bin/gs", "fingerprint": "v4-3a6e...",
+ "results": [{"name": "tphrec_direction", "status": "ok", "value": 0.9957, "expected_ok": 1.0, "expected_bug": 2.0}]}
+```
+
+`value` is `null` for a check without an answer. If SAD could not even be started, `results` is empty and
+`error` says why.
 
 ## Checks
 

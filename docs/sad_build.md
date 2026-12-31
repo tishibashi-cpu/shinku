@@ -9,6 +9,16 @@ myst:
 Shinku runs SAD in the background and needs none of its graphics. Built without them, as below, SAD needs only a few tools
 and about a minute. For SAD with its windows and plots, see its own `INSTALL`.
 
+**Take the tag `shinku-0.1.3`, not the default branch of the fork.** What `shinku-sadcheck` finds
+([what it means](sadcheck.md)):
+
+| Version of SAD | Direction of the photons (theory 1) | Exit / entrance ramp (theory 1) | Exit code |
+|---|---|---|---|
+| tag `shinku-0.1.3` | 0.9957 | 1.000 | 0 |
+| default branch `master` | 1.991 | 2.866 | 1 |
+
+The name of the tag is that of the first Shinku tested with it; it also belongs to later versions.
+
 The commands use the version that Shinku is tested with (see [Getting started](getting_started.md)) and a folder
 `~/shinku-work`; any other works if its path has no spaces.
 
@@ -73,7 +83,8 @@ then, in the Ubuntu window, everything as [for Linux](#linux). Keep the files in
 
 ## Check
 
-The build prints many warnings. It worked if this shows a file:
+The build prints many warnings. The commands above end without an error even if the build stopped, because of `tee`; with
+`set -o pipefail` in front of them they do not. It worked if this shows a file, and if both checks below say `ok`:
 
 ```bash
 ls -l ~/shinku-work/SAD/obj/*/sad1.exe
@@ -103,7 +114,7 @@ Say where SAD is, and compare its radiation with theory:
 
 ```bash
 export SHINKU_SAD=~/shinku-work/SAD/bin/gs
-shinku-sadcheck
+shinku-sadcheck --no-cache
 ```
 
 Both lines should say `ok` ([what they mean](sadcheck.md)):

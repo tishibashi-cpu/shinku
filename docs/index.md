@@ -16,11 +16,16 @@ chamber can also be computed on its own, without an accelerator and without SAD.
 | **Kiryu** ("rarefied flow") | How much gas does the wall release, and what is the pressure on the wall and along the beam? |
 | **Kagero** ("mayfly") | How long does the beam live, and where is it lost? |
 
-- **New here:** [Getting started](getting_started.md) installs Shinku and runs a first case.
+- **New here:** [Getting started](getting_started.md) installs Shinku and runs a first case: a
+  chamber without SAD, or a piece of a ring with SAD ([which SAD, and how to build it](sad_build.md)).
 - **Learning by example:** the [tutorials](tutorials/index.md) go from a small ring in SAD to its
   beam lifetime.
 - **What is computed, and why:** [physics and methods](theory/index.md).
 - **How to do one thing:** the user guide, by topic, in the menu.
+- **Measured data:** [studies](research.md) of gauge readings, getters and beam losses.
+- **Get it, cite it:** [PyPI](https://pypi.org/project/shinku-sim/),
+  [source and changes](https://github.com/tishibashi-cpu/shinku),
+  [DOI](https://doi.org/10.5281/zenodo.25700961).
 - **Can it be trusted:** the [comparisons](results/index.md) with theory, SAD and synrad3d.
 
 ```{toctree}

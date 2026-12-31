@@ -4,11 +4,12 @@
 
 - **SAD lattices as they are.** SAD computes the closed orbit with radiation, the optics and the
   equilibrium beam; Shinku runs it with small scripts and reads the results from files. SAD itself
-  is not changed.
+  is not changed; only `shinku-sadcheck --fix`, when asked to, patches its source.
 - **C++17 core, Python around it.** Rays are traced in C++ (`cpp/kosen`, bounding-volume hierarchy,
   threads). Data are kept as structures of arrays, so that a GPU version stays possible.
-- **Deterministic where possible.** The first hit of the light is integrated without random numbers;
-  only light after a reflection is Monte Carlo.
+- **Deterministic where possible.** The first hit of the light is integrated; only light after a reflection is
+  Monte Carlo. Where the size of the beam matters as much as the opening of the light, the first hit is
+  averaged over quasi-random particles, which depend on the seed ([direct.md](direct.md)).
 - **Physics from the literature.** Models are written from papers and manuals. No code from
   Bmad or synrad3d (GPLv3) is used.
 - **Small invented examples.** Tests and most examples use small invented lattices and chambers. The one

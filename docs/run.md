@@ -36,7 +36,8 @@ Unknown or misspelled entries are errors, never ignored. Paths start at the fold
 | | `spacing` | 2e-3 | [m] of the light on the wall |
 | | `e_min` | 10 | [eV]; photons below it are not counted |
 | | `reflection` | true | |
-| | `photons`, `seed` | 1000000, 1 | of the Monte Carlo of the reflections |
+| | `photons` | 1000000 | of the Monte Carlo of the reflections; direct light with `method = "montecarlo"` always takes 1000000 |
+| | `seed` | 1 | of the reflections, of the direct light with "montecarlo", and of the [particle slices](direct.md) with "auto" |
 | `[[surface]]` | `part` | all | later ones replace earlier ones |
 | | `material`, `density` | | formula and g/cm³ (known for common ones) |
 | | `layers` | [] | from the top: `["Cu2O", 3e-9]`, with the density as third value if needed |
@@ -186,7 +187,9 @@ ring/
 
 With several doses the pressure files end in `_100Ah` and so on. `light.npz` holds the light: if
 nothing that it depends on has changed, the next run into the same folder starts from it, so that
-yields, pumps and doses can be varied in seconds. It can be large.
+yields, pumps and doses can be varied quickly. SAD is still asked for the orbit and the beam: if another
+build gives other numbers, the light is traced again. `report.txt` names the versions of Shinku and SAD that computed
+the light, and the seed. The file can be large.
 
 3D pages and tables contain the shape of the chamber.
 

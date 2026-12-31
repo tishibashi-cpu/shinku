@@ -5,12 +5,13 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
 from ..sad.runner import SadError
 from . import cache
-from .checks import CHECKS, CheckResult, Status, run_checks
+from .checks import CHECKS, Status, run_checks
 from .fix import apply_patch
 from .notes import USAGE_NOTES
 
@@ -42,7 +43,10 @@ def main(argv=None) -> int:
 
     try:
         return check(args)
-    except SadError as e:
+    except (SadError, OSError) as e:
+        if args.json:
+            print(json.dumps({"sad": args.sad or os.environ.get("SHINKU_SAD"), "fingerprint": None,
+                              "results": [], "error": str(e)}, indent=1))
         print(f"shinku-sadcheck: {e}", file=sys.stderr)
         return 2
 
@@ -51,12 +55,12 @@ def check(args) -> int:
     """Run the checks, print the results; returns the exit code."""
     gs = cache.resolve(args.sad)
     key = cache.fingerprint(gs)
-    cached = None if (args.no_cache or args.check) else cache.load(key)
+    cached = None if (args.no_cache or args.check or key is None) else cache.load(key)
     if cached is not None:
-        results = [CheckResult(**{**d, "status": Status(d["status"])}) for d in cached]
+        results = cached
     else:
         results = run_checks(sad=gs, names=args.check)
-        if not args.check and all(r.status != Status.UNKNOWN for r in results):
+        if key is not None and not args.check and all(r.status != Status.UNKNOWN for r in results):
             cache.store(key, [r.to_dict() for r in results])
 
     if args.json:

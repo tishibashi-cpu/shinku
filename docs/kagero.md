@@ -58,7 +58,7 @@ All lengths in m, pressures in Pa, times in s, x and y in the coordinates of the
 | `[[pressure]]` | `name`, `s` | whole ring | `[from, to]` or a list of them; `[370, 6]` passes s = 0 |
 | | `value`, `gauges` or `file` | needed | one of them, or `file` and `gauges` together, see below |
 | | `readings` | `gauges.csv` next to `file` | calculated readings, for `file` and `gauges` together |
-| | `smooth` | 0 | [m], over which measured / calculated is averaged; 0: straight lines between the gauges |
+| | `smooth` | 0 | [m], over which measured / calculated is averaged; 0: straight lines between the gauges, those at the same place averaged |
 | | `lowest` | 0 | [Pa]; gauges that read this or less are left out |
 | | `gases` | N2 | shares of the partial pressures (not for `file`) |
 | | `period` | | [m]; `file` holds one period of the ring, such as one cell, and is repeated |

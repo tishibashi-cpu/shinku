@@ -122,13 +122,24 @@ def run_sad(script: str, sad: str | os.PathLike | None = None, timeout: float = 
     files: names of files that the script writes into the folder where it runs; their text comes
     back in ``SadResult.files``, without those that SAD did not write.
     saved: with the environment variable ``SHINKU_SAD_SAVED`` = a folder, the answer of SAD is kept
-    there, and the same script later gets it from there without SAD. Not with ``workdir``."""
+    there, and the same script later gets it from there without SAD. An answer without one of
+    ``files`` is not enough: SAD runs again. Not with ``workdir``."""
+    asked = files = (files,) if isinstance(files, str) else tuple(files)
     store = _saved_path(script) if saved and workdir is None else None
+    missing = ()
     if store and store.is_file():
-        return _load(store)
+        res = _load(store)
+        missing = [n for n in files if n not in res.files]
+        if not missing:
+            res.files = {n: res.files[n] for n in files}
+            return res
+        files = tuple(dict.fromkeys((*files, *res.files)))      # the new answer replaces the old one
     try:
         exe = find_sad(sad)
     except SadError as exc:
+        if missing:
+            raise SadError(f"{exc}; and the saved answer {store} has no file "
+                           f"{', '.join(missing)}") from None
         if store:
             raise SadError(f"{exc}; and no saved answer to this in {store.parent}") from None
         raise
@@ -150,6 +161,7 @@ def run_sad(script: str, sad: str | os.PathLike | None = None, timeout: float = 
         if len(parts) >= 3 and parts[0] == "RES":
             values[parts[1]] = parts[2:]
     res = SadResult(values, log, proc.returncode, written)
-    if store and not proc.returncode and len(written) == len(tuple(files)):
+    if store and not proc.returncode and all(n in written for n in asked):
         _save(store, script, res)
+    res.files = {n: written[n] for n in asked if n in written}
     return res

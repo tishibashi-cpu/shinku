@@ -62,6 +62,8 @@ fit = reconstruct([Observation([h2, co], data, error)], start, prior=1.0, prior_
 fit.x, fit.std                                  # the factors and their errors
 fit.data_std                                    # the errors without the prior; inf: not determined
 fit.covariance                                  # for the error of a ratio of two factors
+fit.data_rank, fit.rank                         # combinations determined, without and with the prior
+fit.data_condition                              # largest over smallest error of a combination
 ```
 
 **Look at `data_std` first.** More gas and more pumping can give the same readings, and the fit then returns
@@ -78,6 +80,9 @@ alone are:
 Twelve gauges alone do not determine a single factor. One RGA helps with H₂. The loss rate weighs the gases
 differently again: with it, all factors but the speed for CO have errors below their size.
 
+- A full rank is not enough. Two readings that see two loads almost alike, in the ratios 1 : 1 and 1 : 1.001, with
+  an error of 1 each, give `data_rank` 2, but a `data_std` of 1400 for both loads and a `data_condition` of 4000. In
+  `covariance` the two errors are almost opposite: the sum of the loads is known to 1, their difference is not.
 - The *start* must not matter: try several. The *prior* does matter; give one only if you would defend it.
 - Take off first what the gas does not cause: the base of a gauge, the Touschek part of a loss rate. Gauges at
   their lower limit are no readings.
