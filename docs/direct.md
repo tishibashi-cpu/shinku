@@ -70,8 +70,10 @@ low-energy part of the spectrum (edge radiation) is not described.
 
 Reflected light is computed from the result ([reflection.md](reflection.md)).
 
-Not yet included: an energy threshold for the photon number and adaptive
-refinement of the strata where neighbouring rays hit different surfaces.
+The spectrum of every ray is known, so an energy threshold is set afterwards, when the light is
+summed up (`e_min`, [photons.md](photons.md)).
+
+Not yet included: adaptive refinement of the strata where neighbouring rays hit different surfaces.
 `direct_light` also takes a `Scene` (meshes, perforated plates, synrad3d
 wall files; [geometry.md](geometry.md)) and the option `reverse=True` for a ring
 written against its beam direction (synrad3d's `photon_direction = -1`).

@@ -32,6 +32,8 @@ print(ler.report())
 | horizontal emittance | 3.92 nm | 4.46 nm |
 | energy loss per turn | 1.52 MeV | 2.43 MeV |
 
+- `ASC` and `ASCE` are the names of the beam lines (`LINE`) in the two files, as in `USE ASC` of SAD. A file can define
+  several lines, so Shinku has to be told which one is the ring.
 - The lattice files hold what SAD wrote for the rings, without the comments and the commands at the end.
 - `bend_ramps`: the files give the length of the fringe field of the bends, but leave it off in some of
   them. This option uses it for the light.
