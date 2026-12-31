@@ -119,6 +119,80 @@ def test_thresholds_with_single_photons(ring):
     assert err < 0.02 * n
 
 
+@pytest.fixture(scope="module")
+def limited(ring, light):
+    return reflect_light(ring[3], ring[2], light_surface(), n_photons=30_000, seed=5, e_min=100.0)
+
+
+def light_surface():
+    e, a = np.geomspace(1, 1e6, 200), np.geomspace(1e-5, math.pi / 2, 200)
+    return Surface(Reflectivity(e, a, 0.95 / (1 + (e[:, None] * a / 40.0) ** 2)), 1e-7, 5e-6)
+
+
+def test_an_energy_limit_keeps_the_light_above_it(ring, light, limited):
+    t, src, scene, _ = ring
+    assert limited.energy.min() >= 100.0 and limited.start_energy.min() >= 100.0
+    assert light.e_min == light.cut_power == light.cut_photons == 0
+    # the first hits do not change, and nothing is lost in the balance
+    assert np.array_equal(limited.first.power, light.first.power)
+    assert limited.reflected_power + limited.cut_power == pytest.approx(light.reflected_power)
+    assert limited.reflected_photons + limited.cut_photons == pytest.approx(light.reflected_photons)
+    assert 0 < limited.cut_photons < light.reflected_photons
+    start = (limited.start_energy * limited.start_photons).sum() * 1.602176634e-19
+    assert start == pytest.approx(limited.reflected_power, rel=0.01)
+    assert limited.start_photons.sum() == pytest.approx(limited.reflected_photons, rel=0.01)
+    # the same light and the same spectrum above the limit
+    edges = np.geomspace(100, 1e5, 7)
+    for kind in ("absorbed", "reflected", "arriving", "leaving"):
+        a, b = (energy_spectrum(q, kind, edges) for q in (light, limited))
+        err = np.hypot(a.photons_error, b.photons_error)
+        assert np.all(np.abs(a.photons - b.photons) < 4.5 * err + 1e-6 * a.photons.max()), kind
+    for kind in ("absorbed", "arriving"):
+        for e in (100.0, 1000.0):
+            a, b = (deposits(q, scene, src, t, kind, e).total("photons") for q in (light, limited))
+            assert abs(a[0] - b[0]) < 4.5 * math.hypot(a[1], b[1])
+
+
+def test_counts_with_an_energy_limit(ring, light, limited):
+    t, src, scene, _ = ring
+    d, above = (deposits(limited, scene, src, t, "absorbed", e) for e in (0.0, 100.0))
+    assert d.e_min == 100.0 and np.array_equal(d.photons, above.photons)
+    full = deposits(light, scene, src, t).total()[0]
+    assert d.power.sum() + limited.cut_power == pytest.approx(full, rel=0.01)
+    assert limited.per_tag(scene)["wall"] == pytest.approx((d.power.sum(), d.photons.sum()))
+    n = len(scene.parts[scene.objects[0][1]][1])
+    assert limited.per_triangle(n)[1].sum() == pytest.approx(d.photons[d.object == 0].sum())
+    assert deposits(limited, scene, src, t, "direct").e_min == 0      # computed at all energies
+    assert energy_spectrum(limited).edges[0] == pytest.approx(100.0)
+    edges = np.linspace(0, t.s[-1], 5)
+    assert photon_flux(limited, scene, src, t, edges, (100,)).total[0] == pytest.approx(
+        d.photons.sum())
+    for f in (lambda: deposits(limited, scene, src, t, "absorbed", 10.0),
+              lambda: photon_flux(limited, scene, src, t, edges),
+              lambda: energy_spectrum(limited, "first", energy_edges())):
+        with pytest.raises(ValueError, match="above 100 eV"):
+            f()
+    for bad in (-1.0, math.nan, math.inf):
+        with pytest.raises(ValueError, match="e_min"):
+            reflect_light(ring[3], scene, flat(0.5), n_photons=10, e_min=bad)
+
+
+def test_an_energy_limit_with_single_photons_and_importance(ring):
+    t, src, scene, h = ring
+    mc = direct_light(src, t, scene, current=0.5, method="montecarlo", n_photons=50_000)
+    r = reflect_light(mc, scene, flat(0.5), n_photons=20_000, e_min=1000.0)
+    m = mc.energy >= 1000.0
+    assert r.reflected_photons == pytest.approx(0.5 * mc.photons[m].sum())
+    assert r.start_energy.min() >= 1000.0
+    bias = 1.0 + (h.point[:, 2] > np.median(h.point[:, 2]))
+    r = reflect_light(h, scene, flat(0.5), n_photons=20_000, e_min=1000.0, importance=bias)
+    assert r.reflected_photons == pytest.approx(0.5 * h.above(1000.0)[1].sum(), rel=1e-6)
+    assert r.start_photons.sum() == pytest.approx(r.reflected_photons, rel=0.02)
+    # nothing left above the limit
+    r = reflect_light(h, scene, flat(0.5), n_photons=100, e_min=1e12)
+    assert r.n_photons == len(r.power) == 0 and r.cut_power > 0
+
+
 def test_far_above_the_critical_energy(ring):
     # few photons are left: the absorbed part must still follow the reflectivity
     _, src, scene, h = ring

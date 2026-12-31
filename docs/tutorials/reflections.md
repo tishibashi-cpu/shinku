@@ -106,6 +106,9 @@ The error falls as one over the square root of the number: ten times more photon
 error. How many are needed depends on the place you ask about. The power on the whole cell is known to
 better than 0.1 % when that on a small shaded spot is still a guess.
 
+When only photons above some energy count, as for the gas, `direct.reflected(surface, e_min=10)` spends no
+macro-photons on the others ([details](../reflection.md#an-energy-limit)).
+
 The statistical error says nothing about the reflectivity, the roughness or the shape of the wall.
 Those are usually the larger errors.
 

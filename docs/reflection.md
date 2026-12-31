@@ -163,6 +163,24 @@ inside the wall.
 Less noise on a part of the wall that few photons reach: `importance`, see
 [Studies](research.md#less-noise-in-dark-places).
 
+### An energy limit
+
+`reflect_light(..., e_min=10)` follows only the reflected photons above 10 eV. Reflections do not change the
+energy, so everything above the limit has the same mean values as without it, and all macro-photons
+go to the light that counts. Without `e_min` nothing is left out.
+
+- What the wall absorbs at the first hits, and its power, do not change. What it reflects below the limit is not
+  followed: `cut_power` and `cut_photons` give the amount, and the later hits lack it.
+- Photons are then counted above the limit everywhere (`deposits`, `per_tag`, `per_triangle`). A lower threshold in
+  `deposits`, `photon_flux` or `energy_spectrum` is refused.
+- In the input file of `shinku run`: `[light] reflect_above`, at most `e_min`, the energy above which photons
+  are counted.
+
+The gain is moderate. On the [ring of the tutorial](tutorials/reflections.md), 28 % of the reflected photons
+but only 8 W of 2.2 kW lie below 10 eV. With 50 000 macro-photons, the statistical error of the photons above 10 eV falls by
+about 10 % in the shadow of the mask and 15 % on the whole cell, in about the same time. The limit does more for a higher
+threshold, or where the light is soft.
+
 ## Validation
 
 * Invented geometries (`tests/test_reflect.py`): positions of mirror

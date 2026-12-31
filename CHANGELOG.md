@@ -19,6 +19,8 @@ second number.
   loads that fall (`PowerLaw`, `Diffusion`, or any function, given as `law`), the rise with closed pumps, also going on from an earlier result.
 - Kiryu: water that sticks to the wall and is freed again (`Model.adsorption`, `gas.Adsorption`) and bakeouts (`gas.bake`, `temperature` of
   `pump_down`; `[[adsorption]]` and `bake` in the input file). `Diffusion` follows the temperature of the wall.
+- `reflect_light` has an energy limit, `e_min`: reflected photons below it are not followed (`[light] reflect_above` in the
+  input file of `shinku run`). Without it, results do not change.
 - Eight textbook examples in `examples/chamber/` (docs/textbook.md): `orifice.py`, why the plate is thin around the hole;
   `series.py`, conductances in series and a bend; `test_dome.py`, where to put the gauge when a pumping speed is measured;
   `cavity.py`, how holes raise the pumping of a surface; `beaming.py`, the beam from a tube; `transpiration.py`, vessels at

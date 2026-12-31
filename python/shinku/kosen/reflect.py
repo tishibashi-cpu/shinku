@@ -14,6 +14,8 @@ follows what the wall reflects.
   sampled well. At each hit a macro-photon leaves the fraction 1 - R of its
   weight on the wall and continues with R; small weights are ended by
   Russian roulette, which keeps the averages.
+* Reflections do not change the energy of a photon. With ``e_min``, photons
+  below this energy are not drawn at all, and what is above it stays the same.
 * The direction after a reflection is specular with the probability
   exp(-g), otherwise diffuse (``shinku.kosen.roughness``, or
   ``shinku.kosen.facets`` for ``Surface(..., model="facet")``).
@@ -84,7 +86,7 @@ class ReflectedLight:
     history: np.ndarray       # macro-photon (hits of one photon share it)
     source: np.ndarray        # source slice of the photon
     n_photons: int = 0
-    reflected_power: float = 0.0     # leaving the first hits
+    reflected_power: float = 0.0     # leaving the first hits (above e_min)
     reflected_photons: float = 0.0
     lost_power: float = 0.0          # reflected light that hit nothing
     lost_photons: float = 0.0
@@ -96,6 +98,9 @@ class ReflectedLight:
     arriving: np.ndarray = None      # photon rate that arrives at each later hit
     spectra: list = None             # reflectivities of the surfaces, per direct hit:
     owner: np.ndarray = None         # index into them (-1: absorbs everything)
+    e_min: float = 0.0               # only reflected photons above this energy were followed [eV]
+    cut_power: float = 0.0           # reflected light below it, not followed
+    cut_photons: float = 0.0
 
     def first_above(self, e_min: float):
         """Power [W] and photon rate [1/s] that the wall absorbs at the first
@@ -123,10 +128,17 @@ class ReflectedLight:
                     w[i] *= np.where(s + p > 0, kept / np.where(s + p > 0, s + p, 1.0), 0.0)
         return power, number
 
+    def _first_hits(self) -> Hits:
+        """The first hits, with the photons counted from the same energy as the later ones."""
+        if self.e_min <= 0:
+            return self.first
+        return Hits(**{**self.first.__dict__, "photons": self.first_above(self.e_min)[1]})
+
     def per_triangle(self, n_triangles: int, object: int = 0):
         """Absorbed power [W] and photon rate [1/s] per triangle of one
-        object, first hits included."""
-        p, n = self.first.per_triangle(n_triangles, object)
+        object, first hits included. With a limit ``e_min`` the photons are
+        those above it."""
+        p, n = self._first_hits().per_triangle(n_triangles, object)
         m = self.object == object
         p = p + np.bincount(self.triangle[m], weights=self.power[m], minlength=n_triangles)
         n = n + np.bincount(self.triangle[m], weights=self.photons[m], minlength=n_triangles)
@@ -134,8 +146,9 @@ class ReflectedLight:
 
     def per_tag(self, scene: Scene) -> dict:
         """Absorbed power [W] and photon rate [1/s] per surface tag name,
-        first hits included."""
-        out = self.first.per_tag(scene)
+        first hits included. With a limit ``e_min`` the photons are those
+        above it."""
+        out = self._first_hits().per_tag(scene)
         for name, i in scene.tags.items():
             m = self.tag == i
             out[name] = (out[name][0] + float(self.power[m].sum()),
@@ -215,11 +228,26 @@ class _Spectrum:
         return ((1 - fu) * ((1 - fv) * t[i, j] + fv * t[i, j + 1])
                 + fu * ((1 - fv) * t[i + 1, j] + fv * t[i + 1, j + 1]))
 
-    def sample(self, kind, is_pi, scale, angle, rng):
-        """Photon energies from the spectrum weighted with the reflectivity."""
+    def sample(self, kind, is_pi, scale, angle, rng, e_min=0.0):
+        """Photon energies above e_min from the spectrum weighted with the reflectivity."""
         n = len(scale)
         out = np.zeros(n)
         cum = {p: np.r_[0.0, np.cumsum(self.w[kind, p])] for p in ("sigma", "pi")}
+        if e_min > 0:
+            lowest = e_min / scale
+            # part of the spectrum above each edge, summed from the end: exact far out too
+            tail = {p: np.r_[np.cumsum(self.w[kind, p][::-1])[::-1], 0.0] for p in cum}
+
+        def draw_above(u, pi, at):
+            xi = np.empty(len(u))
+            for flag, p in ((False, "sigma"), (True, "pi")):
+                m = pi == flag
+                t = (1 - u[m]) * np.interp(at[m], self.edges, tail[p])
+                k = len(self.mid) - np.searchsorted(tail[p][::-1], t, side="left")
+                k = np.clip(k, 0, len(self.mid) - 1)
+                f = (t - tail[p][k + 1]) / np.maximum(tail[p][k] - tail[p][k + 1], 1e-300)
+                xi[m] = self.edges[k + 1] - np.clip(f, 0, 1) * (self.edges[k + 1] - self.edges[k])
+            return np.maximum(xi, at)
 
         def draw(u, pi):
             xi = np.empty(len(u))
@@ -234,19 +262,29 @@ class _Spectrum:
         todo = np.arange(n)
         for _ in range(40):
             if len(todo) == 0:
-                return out
-            e = draw(rng.random(len(todo)), is_pi[todo]) * scale[todo]
+                break
+            u = rng.random(len(todo))
+            e = (draw_above(u, is_pi[todo], lowest[todo]) if e_min > 0
+                 else draw(u, is_pi[todo])) * scale[todo]
             ok = rng.random(len(todo)) < self.refl(e, angle[todo])
             out[todo[ok]] = e[ok]
             todo = todo[~ok]
-        for part in np.array_split(todo, len(todo) // 20000 + 1):   # low reflectivity: on the cells
+        # low reflectivity: on the cells
+        for part in np.array_split(todo, len(todo) // 20000 + 1) if len(todo) else ():
             r = self.refl(scale[part, None] * self.mid[None, :], angle[part, None])
             r = r * np.where(is_pi[part, None], self.w[kind, "pi"], self.w[kind, "sigma"])
+            low = self.edges[None, :-1]
+            if e_min > 0:
+                low = np.clip(lowest[part, None], low, self.edges[None, 1:])
+                r = r * (self.edges[1:] - low) / np.diff(self.edges)
             c = np.cumsum(r, axis=1)
             k = np.sum(c < (rng.random(len(part)) * c[:, -1])[:, None], axis=1)
             k = np.minimum(k, len(self.mid) - 1)
-            xi = self.edges[k] + rng.random(len(part)) * (self.edges[k + 1] - self.edges[k])
+            low = np.broadcast_to(low, r.shape)[np.arange(len(part)), k]
+            xi = low + rng.random(len(part)) * (self.edges[k + 1] - low)
             out[part] = xi * scale[part]
+        if e_min > 0:
+            np.maximum(out, e_min, out=out)      # rounding
         return out
 
 
@@ -297,7 +335,7 @@ def scatter(direction, normal, energy, surface: Surface, rng, g_facet: float = 1
 
 def reflect_light(hits: Hits, wall, surfaces, n_photons: int = 1_000_000, seed: int = 1,
                   max_reflections: int = 1000, roulette: float = 0.05,
-                  batch: int = 500_000, *, importance=None) -> ReflectedLight:
+                  batch: int = 500_000, *, importance=None, e_min: float = 0.0) -> ReflectedLight:
     """Follow the light that the wall reflects.
 
     hits: result of ``direct_light`` on the same wall (Scene or Wall).
@@ -308,8 +346,13 @@ def reflect_light(hits: Hits, wall, surfaces, n_photons: int = 1_000_000, seed: 
     twice the weight. importance: a positive number for every direct hit;
     macro-photons start there that many times as often, with a weight as
     many times smaller. The mean of every result stays the same, the noise
-    moves from one place to another (``importance_from``).
+    moves from one place to another (``importance_from``). e_min: follow
+    only the reflected photons above this energy [eV]. What is above it does
+    not change; what the wall reflects below it is left out of the later
+    hits and given as ``cut_power`` and ``cut_photons``.
     """
+    if not (np.isfinite(e_min) and e_min >= 0):
+        raise ValueError("e_min: an energy in eV, 0 or above")
     scene = wall if isinstance(wall, Scene) else Scene.from_wall(wall)
     rng = np.random.default_rng(seed)
     n = len(hits)
@@ -317,6 +360,8 @@ def reflect_light(hits: Hits, wall, surfaces, n_photons: int = 1_000_000, seed: 
     scale = hits.scale
     # reflected power and number of each ray, per polarization term
     refl = {k: np.zeros((n, 2)) for k in ("power", "number")}
+    # and the part of it that is followed
+    above = {k: np.zeros((n, 2)) for k in refl} if e_min > 0 else refl
     spectra = []
     owner = np.full(n, -1)
     for surf, m in _by_surface(surfaces, scene, hits.tag):
@@ -326,6 +371,9 @@ def reflect_light(hits: Hits, wall, surfaces, n_photons: int = 1_000_000, seed: 
         if hits.energy is not None:      # single photons with their own energy
             r = surf.effective(hits.energy[m], angle[m])
             refl["power"][m, 0], refl["number"][m, 0] = hits.power[m] * r, hits.photons[m] * r
+            if e_min > 0:
+                for k in refl:
+                    above[k][m, 0] = refl[k][m, 0] * (hits.energy[m] >= e_min)
             spectra.append((None, surf))
             continue
         sp = _Spectrum(surf.effective)
@@ -336,8 +384,16 @@ def reflect_light(hits: Hits, wall, surfaces, n_photons: int = 1_000_000, seed: 
                 fpi = spectrum.pi_fraction(hits.x[i], kind)
                 refl[kind][i, 0] = w[i] * (1 - fpi) * sp.average(kind, "sigma", scale[i], angle[i])
                 refl[kind][i, 1] = w[i] * fpi * sp.average(kind, "pi", scale[i], angle[i])
+                if e_min > 0:
+                    table = sp.absorptivity_above(e_min)
+                    xi = e_min / np.maximum(scale[i], 1e-300)
+                    for col, (pol, f) in enumerate((("sigma", 1 - fpi), ("pi", fpi))):
+                        r = 1.0 - sp.interpolate(table[kind, pol], scale[i], angle[i])
+                        above[kind][i, col] = np.minimum(
+                            w[i] * f * spectrum.fraction_above(xi, kind, pol) * np.maximum(r, 0.0),
+                            refl[kind][i, col])
     rp, rn = refl["power"], refl["number"]
-    tot_p, tot_n = float(rp.sum()), float(rn.sum())
+    tot_p, tot_n = float(above["power"].sum()), float(above["number"].sum())
     first = Hits(**{**hits.__dict__, "power": hits.power - rp.sum(axis=1),
                     "photons": hits.photons - rn.sum(axis=1)})
 
@@ -348,7 +404,7 @@ def reflect_light(hits: Hits, wall, surfaces, n_photons: int = 1_000_000, seed: 
         n_photons = 0
     n_half = n_photons // 2
     counts = {"power": n_photons - n_half, "number": n_half}
-    proposal = refl
+    proposal = above
     norm_p, norm_n = tot_p, tot_n
     if importance is not None:
         bias = np.asarray(importance, dtype=float)
@@ -358,7 +414,7 @@ def reflect_light(hits: Hits, wall, surfaces, n_photons: int = 1_000_000, seed: 
             bias = bias / bias.max()
         if np.any(bias < 1e-10):
             raise ValueError("importance range exceeds 1e10")
-        proposal = {k: refl[k] * bias[:, None] for k in counts}
+        proposal = {k: above[k] * bias[:, None] for k in counts}
         norm_p, norm_n = (float(proposal[k].sum()) for k in ("power", "number"))
     cum = {k: np.cumsum(proposal[k].ravel()) for k in counts}
     done = 0
@@ -379,7 +435,7 @@ def reflect_light(hits: Hits, wall, surfaces, n_photons: int = 1_000_000, seed: 
                 if sp is None:
                     e[m] = hits.energy[ray[m]]
                     continue
-                e[m] = sp.sample(kind, is_pi[m], scale[ray[m]], angle[ray[m]], rng)
+                e[m] = sp.sample(kind, is_pi[m], scale[ray[m]], angle[ray[m]], rng, e_min)
             normal = _normals(scene, hits, ray, d)
             # photon rate per macro-photon: the inverse of the combined density
             w = 1.0 / (counts["power"] * e * E_CHARGE / norm_p + counts["number"] / norm_n)
@@ -397,7 +453,9 @@ def reflect_light(hits: Hits, wall, surfaces, n_photons: int = 1_000_000, seed: 
     return ReflectedLight(first=first, n_photons=n_photons, reflected_power=tot_p,
                           reflected_photons=tot_n, ray=rays, incident=hits,
                           start_photons=start_w, start_energy=start_e, owner=owner,
-                          spectra=[sp for sp, _ in spectra], **cat, **out)
+                          spectra=[sp for sp, _ in spectra], e_min=float(e_min),
+                          cut_power=float(rp.sum()) - tot_p, cut_photons=float(rn.sum()) - tot_n,
+                          **cat, **out)
 
 
 def importance_from(pilot: ReflectedLight, target, groups, weight="power", floor=0.1):
