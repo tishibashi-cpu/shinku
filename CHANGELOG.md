@@ -9,8 +9,9 @@ second number.
   SAD has confirmed the bug. SAD builds are checked once more after the update.
 - Documentation: the comparison with the published curves of synrad3d and Synrad+ names the source of the dimensions of
   the pipe and the reason for the differences at the L edge of copper and above 5 keV.
-- New in `shinku.research`: `impedance`, the longitudinal impedance of a round resistive wall (`wall_impedance`,
-  `surface_impedance`, `skin_depth`) and the frequencies for which it holds (`frequency_range`).
+- New part `shinku.hamon`, for the impedance of the chamber: `impedance`, the longitudinal impedance of a round resistive wall (`wall_impedance`,
+  `surface_impedance`, `skin_depth`) and the frequencies for which it holds (`frequency_range`), and `loss` with `wall_loss_factor` and `bunch_heating`, which can still be
+  imported from `shinku.kiryu.thermal`.
 
 ## 0.2.2 (2026-12-31)
 

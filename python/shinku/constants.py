@@ -9,3 +9,4 @@ C_LIGHT = 299792458.0          # [m/s]
 E_CHARGE = 1.602176634e-19     # [C]
 AVOGADRO = 6.02214076e23       # [1/mol]
 K_BOLTZMANN = 1.380649e-23     # [J/K]
+MU0 = 1.2566370614359173e-06   # vacuum permeability [H/m], 4 pi 1e-7

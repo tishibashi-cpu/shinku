@@ -2,7 +2,8 @@
 
 ``load`` reads any input file and returns a ``Case`` to change and run; ``Lattice`` is a ring of SAD
 with its optics (docs/python.md). The parts are in ``shinku.kosen`` (light and heat),
-``shinku.kiryu`` (gas and pressure) and ``shinku.kagero`` (beam lifetime).
+``shinku.kiryu`` (gas and pressure), ``shinku.kagero`` (beam lifetime) and ``shinku.hamon``
+(impedance, new).
 """
 
 __version__ = "0.2.2"

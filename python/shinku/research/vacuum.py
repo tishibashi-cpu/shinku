@@ -10,18 +10,10 @@ from scipy.optimize import least_squares, minimize
 from scipy.sparse import diags
 from scipy.sparse.linalg import splu
 
+from .._check import array as _array
 from ..kagero.scatter import rate
 from ..kiryu.gas import mean_speed
 from ..kiryu.line import Line
-
-
-def _array(x, shape=None, positive=False):
-    a = np.asarray(x, dtype=float)
-    if shape is not None:
-        a = np.broadcast_to(a, shape)
-    if not np.isfinite(a).all() or np.any(a <= 0 if positive else a < 0):
-        raise ValueError("expected finite physical data in range")
-    return a
 
 
 def _matrix(line):

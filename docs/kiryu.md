@@ -152,8 +152,9 @@ Gas that the wall gives off by itself is added to the photon-stimulated part; it
 the beam heats the wall (`shinku.kiryu.thermal`):
 
 ```python
+from shinku.hamon.loss import bunch_heating, wall_loss_factor
 from shinku.kiryu.desorb import outgassing
-from shinku.kiryu.thermal import Outgassing, bunch_heating, fit_current, wall_loss_factor
+from shinku.kiryu.thermal import Outgassing, fit_current
 
 water = Outgassing(rate=1e-9, energy=66e3)                 # Pa m^3/(s m^2) at 293.15 K, J/mol
 q = outgassing(k.exchange, water(t_wall))                  # t_wall [K]: a number or per patch
@@ -168,7 +169,7 @@ f.photon, f.thermal, f.share(1.0, 1000)
   $\exp[-\frac{E}{R} (\frac1T - \frac1{T_0})]$. The gas load at the reference temperature and $E$ must be known.
   Temperatures come from `shinku.kosen.heat`, from thermocouples or from an estimate.
 - `bunch_heating` is $k I^2 / (N_b f_\mathrm{rev})$. `wall_loss_factor` gives $k$ of the wall currents in a
-  smooth round pipe; bellows, gaps and collimators need a loss factor of their own.
+  smooth round pipe; bellows, gaps and collimators need a loss factor of their own ([hamon.md](hamon.md)).
 - `fit_current` splits measured pressures into a base, a part $\propto I$ and one $\propto (I^2 / N_b)^2$,
   after Suetsugu et al., Phys. Rev. Accel. Beams 26, 013201 (2023). The shape alone does not
   tell the process: electrons that hit the wall, or gauges at their lower limit, also give

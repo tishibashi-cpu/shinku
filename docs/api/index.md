@@ -11,5 +11,6 @@ sad
 kosen
 kiryu
 kagero
+hamon
 research
 ```

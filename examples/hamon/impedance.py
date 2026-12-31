@@ -1,7 +1,7 @@
-"""Longitudinal impedance of round beam pipes from the resistance of the wall (docs/research.md).
+"""Longitudinal impedance of round beam pipes from the resistance of the wall (docs/hamon.md).
 A second, no SAD.
 
-    python3 examples/research/impedance.py [folder of the figure]
+    python3 examples/hamon/impedance.py [folder of the figure]
 
 Invented: a thick smooth wall of 2 mm; the conductivities are usual values at room temperature.
 """
@@ -11,8 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
+from shinku.hamon.impedance import frequency_range, skin_depth, wall_impedance
 from shinku.kosen.plots import SERIES, new_axes, style
-from shinku.research.impedance import frequency_range, skin_depth, wall_impedance
 
 out = Path(sys.argv[1] if len(sys.argv) > 1 else "figures")
 out.mkdir(exist_ok=True)

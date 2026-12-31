@@ -7,8 +7,9 @@ import numpy as np
 from scipy.sparse import diags
 from scipy.sparse.linalg import LinearOperator, eigs, splu
 
+from .._check import array as _array
 from ..constants import E_CHARGE, K_BOLTZMANN
-from .vacuum import _array, _matrix
+from .vacuum import _matrix
 
 
 class Equilibrium(NamedTuple):

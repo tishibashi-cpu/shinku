@@ -13,7 +13,7 @@ LEFT_OUT = {"shinku.kagero.cli", "shinku.sadcheck.cli", "shinku.sadcheck.__main_
 
 def modules():
     for f in sorted(CODE.rglob("*.py")):
-        if f.name != "__init__.py":
+        if not f.name.startswith("_") or f.name == "__main__.py":
             yield ".".join(("shinku", *f.relative_to(CODE).with_suffix("").parts)), f
 
 

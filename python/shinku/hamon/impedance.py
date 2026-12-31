@@ -1,5 +1,5 @@
 """Impedance of the beam pipe: so far the resistance of a round, thick, smooth wall
-(docs/research.md).
+(docs/hamon.md).
 
 Time goes as exp(+i omega t), so the wall is inductive with a positive imaginary part. For
 exp(-i omega t), and for negative frequencies, take the complex conjugate. The real part is positive
@@ -9,9 +9,8 @@ import math
 
 import numpy as np
 
-from ..constants import C_LIGHT
-from ..kiryu.thermal import MU0
-from .vacuum import _array
+from .._check import array as _array
+from ..constants import C_LIGHT, MU0
 
 
 def skin_depth(frequency, conductivity, permeability=1.0):

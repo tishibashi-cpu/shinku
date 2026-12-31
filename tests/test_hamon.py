@@ -1,14 +1,19 @@
-"""Impedance of a round resistive wall, against exact solutions."""
+"""Hamon: impedance of a round resistive wall against exact solutions."""
 
 import math
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from shinku.constants import C_LIGHT
-from shinku.kiryu.thermal import wall_loss_factor
-from shinku.research.impedance import frequency_range, skin_depth, surface_impedance, wall_impedance
+from shinku.hamon.impedance import frequency_range, skin_depth, surface_impedance, wall_impedance
+from shinku.hamon.loss import wall_loss_factor
 
+ROOT = Path(__file__).resolve().parents[1]
 MU0 = 4e-7 * math.pi
 EPS0 = 1 / (MU0 * C_LIGHT**2)
 B, SIGMA = 0.020, 5.8e7
@@ -93,3 +98,25 @@ def test_loss_factor_is_the_integral():
     y = wall_impedance(f, B, SIGMA).real * np.exp(-(2 * math.pi * f * sz / C_LIGHT) ** 2)
     k = 2 * np.sum((y[1:] + y[:-1]) / 2) * (f[1] - f[0])
     assert k == pytest.approx(wall_loss_factor(B, sz, 1 / SIGMA), rel=1e-6)
+
+
+def test_hamon_stands_alone():
+    """Kosen, Kiryu and Kagero may use it, not the other way round; Kiryu still hands on what moved."""
+    code = ("import sys, pkgutil, importlib, shinku.hamon as h\n"
+            "for m in pkgutil.iter_modules(h.__path__):\n"
+            "    importlib.import_module('shinku.hamon.' + m.name)\n"
+            "print(sorted(m for m in sys.modules if m.startswith('shinku.')))")
+    out = subprocess.run([sys.executable, "-c", code], check=True, capture_output=True, text=True).stdout
+    assert "shinku.hamon.impedance" in out
+    assert not any(f"shinku.{x}" in out for x in ("kosen", "kiryu", "kagero", "research"))
+    from shinku.hamon import loss
+    from shinku.kiryu import thermal
+    assert thermal.wall_loss_factor is loss.wall_loss_factor
+    assert thermal.bunch_heating is loss.bunch_heating
+
+
+def test_example(tmp_path):
+    pytest.importorskip("matplotlib")
+    subprocess.run([sys.executable, ROOT / "examples/hamon/impedance.py", tmp_path], check=True,
+                   env={**os.environ, "MPLBACKEND": "Agg"}, capture_output=True)
+    assert (tmp_path / "impedance.png").exists()

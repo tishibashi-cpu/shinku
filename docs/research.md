@@ -20,13 +20,12 @@ happens after chambers were replaced, how much does a result change with the err
 | How often is a limit passed, over many sets of magnet errors? | `ensemble`, `risk` | `magnet_errors.py` |
 | Water, light or a sensor: what changed a temperature? | `diagnose` | `temperatures.py` |
 | How large is the bunch with current, and what does this do to the lifetime? | `equilibrium_beam`, `bunch_shape` | `bunch.py` |
-| What impedance does the resistance of the wall give? | `wall_impedance`, `frequency_range` | `impedance.py` |
 | Where are Touschek particles lost, and what does the lifetime depend on? | `loss_map`, `lifetime_elasticity`, `converge` | `losses.py` |
 | Which heat, water or pump does one sensor or gauge see? | `temperature_sensitivity`, `chamber_sensitivity` | `derivatives.py` |
 | Less noise where little reflected light arrives | `importance_from` | `importance.py` |
 
 ```bash
-python3 examples/research/gauges.py out         # also feedback.py, temperatures.py, derivatives.py, impedance.py: no SAD
+python3 examples/research/gauges.py out         # also feedback.py, temperatures.py, derivatives.py: no SAD
 SHINKU_SAD=/path/to/SAD/bin/gs python3 examples/research/history.py out
 ```
 
@@ -307,46 +306,6 @@ the Touschek lifetime is 16 min instead of the 4 min for the bunch without curre
 - Above the threshold of the microwave instability the energy spread grows as well. `bunch_shape` knows nothing about this.
 - The scattering is calculated for a Gaussian bunch, not for the shape with the wake. Space charge, electron clouds and the other beam are not included.
 
-## Impedance of the wall
-
-The image current of the bunch flows in a thin layer of the wall, whose resistance takes energy from the beam. For a
-beam on the axis of a round beam pipe, at the speed of light, `wall_impedance` gives the longitudinal impedance per length:
-
-$$
-\frac{Z_\parallel}{L} = \frac{Z_s}{2\pi b}, \qquad Z_s = (1 + i) \sqrt{\frac{\omega\mu}{2\sigma}}, \qquad
-\delta = \sqrt{\frac{2}{\omega\mu\sigma}}
-$$
-
-with the inner radius $b$ [m], the conductivity $\sigma$ [S/m] and the permeability $\mu$ of the wall. $Z_s$ [Ω] is the
-surface impedance and $\delta$ [m] the skin depth.
-
-```python
-from shinku.research.impedance import frequency_range, skin_depth, wall_impedance
-
-z = wall_impedance(1e9, 0.020, 5.8e7)              # 1 GHz, copper: 0.0657 + 0.0657i ohm/m
-low, high = frequency_range(0.020, 5.8e7, 2e-3)    # where this holds to 1 %, for a wall of 2 mm
-```
-
-![Impedance per length of round beam pipes of three metals against the frequency](img/impedance.png)
-
-| 20 mm inner radius, 2 mm wall | Skin depth at 1 GHz | Re = Im at 1 GHz | Range for 1 % |
-|---|---|---|---|
-| copper, 5.8 × 10⁷ S/m | 2.09 µm | 0.0657 Ω/m | 55 kHz to 133 GHz |
-| aluminium, 3.5 × 10⁷ S/m | 2.69 µm | 0.0845 Ω/m | 90 kHz to 113 GHz |
-| stainless steel, 1.4 × 10⁶ S/m | 13.5 µm | 0.423 Ω/m | 2.3 MHz to 39 GHz |
-
-- **Convention:** time goes as $e^{+i\omega t}$. For $e^{-i\omega t}$ take the complex conjugate, and the same for negative frequencies. The
-  real part is positive: the beam loses energy.
-- **Range:** below it, the skin depth is no longer small against the wall and the radius; above it, the field in the
-  beam pipe changes the current in the wall. The function gives a value outside the range too, without a warning.
-- At 0 the result is 0, so that integrals over the frequency can start there. This is not the resistance for a direct
-  current.
-- **Not included:** coatings, roughness, steps, gaps and other shapes than round. In good conductors at high frequencies the mean free
-  path of the electrons matters as well (anomalous skin effect), and `frequency_range` does not know this: in copper at room
-  temperature it is 0.04 µm, a tenth of the skin depth at 29 GHz.
-- The power for a train of Gaussian bunches comes from `wall_loss_factor` and `bunch_heating` ([kiryu.md](kiryu.md)), which use the
-  same impedance. They take the resistivity $1/\sigma$.
-
 ## Where Touschek particles go
 
 `loss_map` tracks particles after a collision like the calculation of the lifetime, and asks SAD where and when each is
@@ -464,9 +423,3 @@ For the shadow of the mask in the [tutorial](tutorials/reflections.md), one run 
 - `loss_map`: the same particles are lost as in the calculation of the lifetime, the lifetimes agree within the steps of the
   momentum, and all losses are at the two pairs of jaws.
 - All derivatives against differences of two calculations.
-
-`tests/test_impedance.py`:
-
-- `wall_impedance` against the field in the beam pipe and the metal with Bessel functions, with the finite wall: inside
-  `frequency_range` the difference stays within the tolerance, for four pipes and three tolerances. The integral over a Gaussian bunch gives
-  `wall_loss_factor`.

@@ -6,8 +6,8 @@ from typing import NamedTuple
 
 import numpy as np
 
+from .._check import array as _array
 from ..kagero import touschek as ts
-from .vacuum import _array
 
 
 class Elasticity(NamedTuple):

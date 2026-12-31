@@ -33,6 +33,9 @@ Kiryu: desorption -> pressure on the wall and beam       kiryu.md
 Kagero: beam lifetime                                    kagero.md
 ```
 
+Hamon ([hamon.md](hamon.md)) stands beside these: the impedance of the chamber and the power that the bunches leave in it. It
+uses none of the others; they can take its power as heat.
+
 `shinku.research` ([Studies](research.md)) uses these parts for questions around a calculation: what the gauges
 determine, where pumps help most, how a result spreads over magnet errors.
 

@@ -5,10 +5,10 @@ from typing import NamedTuple
 
 import numpy as np
 
+from .._check import array as _array
 from ..constants import C_LIGHT, E_CHARGE, MC2, R_E
 from ..sad.export import with_errors
 from ..sad.runner import SadError, run_sad, select_line
-from .vacuum import _array
 
 _U, _W = np.polynomial.legendre.leggauss(80)
 
