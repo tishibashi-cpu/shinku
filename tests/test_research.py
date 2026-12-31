@@ -433,7 +433,7 @@ def test_reconstruct_with_only_unknown_pumps_and_a_ratio():
 
 # ---- examples ----
 
-@pytest.mark.parametrize("name", ["gauges", "feedback", "temperatures", "derivatives"])
+@pytest.mark.parametrize("name", ["gauges", "feedback", "temperatures", "derivatives", "impedance"])
 def test_examples_without_sad(name, tmp_path):
     pytest.importorskip("matplotlib")
     subprocess.run([sys.executable, ROOT / f"examples/research/{name}.py", tmp_path], check=True,

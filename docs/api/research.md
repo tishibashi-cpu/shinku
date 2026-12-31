@@ -37,6 +37,13 @@ How to use them: [Studies](../research.md).
    :members:
 ```
 
+## impedance
+
+```{eval-rst}
+.. automodule:: shinku.research.impedance
+   :members:
+```
+
 ## heat
 
 ```{eval-rst}
