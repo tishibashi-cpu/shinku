@@ -322,3 +322,42 @@ def test_example_of_the_orifice(tmp_path):
     for t, a, e, b in re.findall(r"diameter (\S+): (\S+) \+- (\S+), Berman (\S+)", r.stdout):
         assert abs(float(a) - float(b)) < 5 * float(e) + 1e-3, t
     assert (tmp_path / "orifice.png").exists()
+
+
+def example(name, folder, n):
+    pytest.importorskip("matplotlib")
+    ex = Path(__file__).resolve().parents[1] / f"examples/chamber/{name}.py"
+    r = subprocess.run([sys.executable, ex, folder, str(n)], check=True, capture_output=True,
+                       text=True, env={**os.environ, "MPLBACKEND": "Agg"})
+    assert (folder / f"{name}.png").exists()
+    return r.stdout
+
+
+def test_example_of_conductances_in_series(tmp_path):
+    text = example("series", tmp_path, 4000)
+    rows = re.findall(r"^ +[\d.]+ +(\S+) \+- (\S+) +(\S+) +(\S+) \(.*?\) +(\S+) \(", text, re.M)
+    assert len(rows) == 6
+    for w, e, exact, plain, once in np.array(rows, dtype=float):
+        assert abs(w - exact) < 5 * e
+        assert plain < once < exact and once > 0.95 * exact
+    big = re.search(r"vessel 8 d: (\S+) \+- (\S+)", text)
+    assert abs(float(big[1]) - tube_transmission(2, 1) / 2) < 5 * float(big[2]) + 0.003
+
+
+def test_example_of_the_test_dome(tmp_path):
+    text = example("test_dome", tmp_path, 128)
+    middle = re.findall(r"(\S+) \+-", re.search(r"^ +0\.50 .*$", text, re.M)[0])
+    np.testing.assert_allclose(np.array(middle, dtype=float), [1.005, 1.015, 1.06], atol=0.02)
+    for h, a, b in re.findall(r"H = (\S+): (\S+) to (\S+) at all", text):
+        assert float(a) == pytest.approx(1 / (1 - float(h)), rel=0.01) == float(b)
+
+
+def test_example_of_the_cavity(tmp_path):
+    text = example("cavity", tmp_path, 2000)
+    rows = [np.array(q.split(), dtype=float)
+            for q in re.findall(r"^ +(0\.\d+(?: +0\.\d+){8}) ", text, re.M)]
+    assert len(rows) == 4
+    for s, *w, deep in rows:
+        assert w[0] == pytest.approx(s / (s + (1 - s) / 2), rel=0.1)         # shallow: 0.25 d
+        assert max(w) < 1
+    assert rows[1][7] == pytest.approx(rows[1][8], rel=0.15)                    # s = 0.01, 16 d

@@ -1,0 +1,120 @@
+---
+myst:
+  html_meta:
+    description: "Textbook problems of vacuum technology calculated with Shinku: orifice conductance, conductances in series, elbow, test dome for pumping speed, sticking of a cavity."
+---
+
+# Textbook problems of vacuum technology
+
+Small examples without an accelerator and without SAD, each about a question that a textbook answers with a formula or a
+rule. The programs are in `examples/chamber/`; each prints its numbers and writes one figure:
+
+```bash
+python3 examples/chamber/orifice.py figures
+python3 examples/chamber/series.py figures
+python3 examples/chamber/test_dome.py figures
+python3 examples/chamber/cavity.py figures
+```
+
+All are for free molecular flow, with molecules that leave the wall with the cosine distribution. How a chamber is described
+is in [chambers.md](chambers.md).
+
+## An orifice, and why its edge is thin
+
+An orifice of known conductance measures a gas flow or a pumping speed from the pressures on its two
+sides. `examples/chamber/orifice.py` (no SAD, about a minute) calculates such holes by following molecules and compares
+them with theory. All molecules that arrive at a hole in a wall without thickness get through, so
+
+$$ C = A\,\frac{v}{4} $$
+
+with the area $A$ and the mean speed $v$: 9.24 l/s for N2 and a hole of 10 mm at 20 °C. A real wall has a thickness, and part
+of the molecules hit the side of the hole and come back.
+
+![Conductance of a straight hole against its thickness, and of six shapes of the edge in a plate of 10 mm](img/orifice.png)
+
+*Left: straight hole; the statistical errors are smaller than the points. Right: hole of 10 mm in a plate of 10 mm, cut
+through the axis. The angle of the cone is measured from the axis; the land is the straight part of the hole. The
+statistical errors are below 0.001.*
+
+- **Straight hole.** The calculation agrees with the formula of Berman within 0.0013, at most 1.6 standard errors. For a thin
+  wall about the part (thickness / diameter) is lost: 1% at 0.01, 9% at 0.1. In a plate as thick as the hole is wide only
+  half of the conductance is left.
+- **Only the edge has to be thin.** The plate itself stays thick, to be flat and stiff. With a land of 0.1 mm and a cone of
+  45° behind it the plate of 10 mm has 0.967 of $A\,v/4$, with 60° 0.986. With 60° and no land at all it is 0.995. A
+  steep cone of 30° (0.910) or a land of 1 mm (0.907) costs about 9%. A wide flat recess serves as well (0.974).
+- **A correction alone is not as good.** The loss can be calculated, but the formula needs the thickness, and it assumes that
+  molecules leave the wall with the cosine distribution. If they were reflected as by a mirror, none would come back in a
+  straight hole. How the wall reflects can therefore matter by at most the loss itself: up to half of $A\,v/4$ for the
+  straight hole in the thick plate, but only 1% for a hole with a thickness of 0.01 diameters.
+- **Either side.** The conductance between two large volumes is the same with the cone up- or downstream (45°: 8.94 l/s and
+  8.93 ± 0.04 l/s).
+
+These are conductances between two large volumes: the hole must be small against the vessels on both sides.
+
+## Conductances in series, and what a bend costs
+
+For two conductances one behind the other the textbook gives $1/C = 1/C_1 + 1/C_2$. `series.py` cuts a tube into two halves
+and puts them together again.
+
+![Two halves of a tube joined directly, and with a vessel between them](img/series.png)
+
+*Left: conductance of two halves joined directly, divided by Berman's value for the whole tube. Right: two tubes of 2 d with a
+cylindrical vessel between them. Bars: statistical errors.*
+
+- **Joined directly, the formula is too low:** by 40% for a whole tube of 0.5 diameters, 28% for 2 and still 8% for 20.
+  The conductance of a tube includes the resistance of its inlet, $4/(A\,v)$, and the formula counts it for every piece.
+- **Counting the inlet once** helps: with the parts $W_1$, $W_2$ of the molecules that get through each piece of the same
+  section (Oatley 1957),
+
+  $$ \frac{1}{W} = \frac{1}{W_1} + \frac{1}{W_2} - 1 . $$
+
+  This is within 4% here, always low. The rest comes from the first piece, which sends its gas forward as a beam.
+- **With a vessel between them the formula is right.** The gas forgets its direction there: the calculation gives 0.185,
+  0.182 and 0.180 ± 0.001 of $A\,v/4$ for vessels 2, 4 and 8 tube diameters wide and long, the formula 0.178.
+- **A bend** of 90° with a straight piece of one diameter at each end conducts 6 to 8% less than a straight tube as long
+  as its axis. It acts like a tube longer by about 0.35 diameters, for radii of the bend from 0.6 to 1.5 diameters.
+
+## Measuring a pumping speed
+
+The speed of a pump is the gas flow divided by the pressure, but the pressure is not the same everywhere near a pump. A test dome
+fixes where it is measured and how the gas enters. `test_dome.py` puts a pump of known speed under a dome with common
+proportions (height 1.5 D, gas let in on the axis at the height D towards the ceiling, gauge on the side wall at D/2) and
+evaluates it as a measurement would. For a real measurement take the dimensions from the standard, ISO 21360-1.
+
+![Test dome, and measured over true speed against the height of the gauge](img/test_dome.png)
+
+*The pump keeps the part H of the molecules that arrive. Statistical errors are smaller than the points.*
+
+- **The true speed** is that for gas that arrives evenly from all directions, as from a large vessel: $S = H A\,v/4$.
+- **Height of the gauge.** Near the pump the pressure on the wall is too low and the speed reads too high, near the ceiling
+  the opposite. At D/2 the reading is right within 0.5% for H = 0.1, 1.5% for H = 0.3 and 6% for a pump that keeps
+  everything. For that pump the reading runs from 1.9 to 0.5 times the true speed along the wall.
+- **Direction of the gas.** A narrow beam aimed at the pump is the extreme case. The part H is pumped before it ever counts
+  as pressure, so the speed reads $1/(1-H)$ times too high at every height: 1.11 for H = 0.1, 1.43 for H = 0.3. Gas sent to the ceiling
+  first is spread before it comes down.
+
+## Holes in a pumping surface
+
+A getter film or a cold surface keeps only a part s of the molecules that hit it. In a hole, a molecule that is not kept gets more
+chances before it finds the way out. `cavity.py` calculates the sticking of a round hole with a closed end, seen from its mouth.
+
+![Sticking of a hole against its depth, and pumping of a plate with holes](img/cavity.png)
+
+*Left: holes whose wall and end have the sticking s; dashed: the well-mixed formula. Right: plate with holes 4 d deep on 60% of its area, against a flat plate.*
+
+- **Shallow holes** act through their larger area. If all of the wall saw the mouth equally well, a wall with a times the
+  area of the mouth would give
+
+  $$ s_\mathrm{eff} = \frac{s}{s + (1-s)/a}, \qquad a = 1 + 4\,\frac{h}{d} $$
+
+  for the depth h and the diameter d. Up to one diameter this is within 3% of the calculation.
+- **Deep holes** stop gaining: the gas is taken away before it reaches the end. For small s, the balance of diffusion along the
+  hole and pumping on its wall gives the depth $d/\sqrt{3 s}$ over which the gas falls by a factor e, and the limit
+  $x/(1+x)$ with $x = 4\sqrt{s/3}$. For s = 0.01 these are 5.8 diameters and 0.188; the calculation gives 0.196 ± 0.002 at 16 diameters.
+- **What it is good for.** Holes help where s is small: the plate with holes pumps 10 times better for s = 0.001 and 8
+  times for 0.01, but only 1.2 times for 0.7. No surface can pump more than all that arrives.
+- **Not included:** the larger area also holds more gas before it is full, and may give off more.
+
+## Reference
+
+- C. W. Oatley, Br. J. Appl. Phys. 8, 15 (1957), [doi:10.1088/0508-3443/8/1/305](https://doi.org/10.1088/0508-3443/8/1/305): composite systems at very low pressure.

@@ -1,5 +1,5 @@
 """Conductance of an orifice against theory, and why the plate is thin around the hole.
-(docs/chambers.md) About a minute, no SAD.
+(docs/textbook.md) About a minute, no SAD.
 
     python3 examples/chamber/orifice.py [folder of the figure] [molecules per case]
 

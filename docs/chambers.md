@@ -117,37 +117,8 @@ strong pump results carry the uncertainty of what the catalogue speed means.
 
 `shinku.kiryu.line.Line` solves long lines in one dimension from `duct`, in milliseconds.
 
-## Example: an orifice, and why its edge is thin
-
-An orifice of known conductance measures a gas flow or a pumping speed from the pressures on its two
-sides. `examples/chamber/orifice.py` (no SAD, about a minute) calculates such holes by following molecules and compares
-them with theory. All molecules that arrive at a hole in a wall without thickness get through, so
-
-$$ C = A\,\frac{v}{4} $$
-
-with the area $A$ and the mean speed $v$: 9.24 l/s for N2 and a hole of 10 mm at 20 °C. A real wall has a thickness, and part
-of the molecules hit the side of the hole and come back.
-
-![Conductance of a straight hole against its thickness, and of six shapes of the edge in a plate of 10 mm](img/orifice.png)
-
-*Left: straight hole; the statistical errors are smaller than the points. Right: hole of 10 mm in a plate of 10 mm, cut
-through the axis. The angle of the cone is measured from the axis; the land is the straight part of the hole. The
-statistical errors are below 0.001.*
-
-- **Straight hole.** The calculation agrees with the formula of Berman within 0.0013, at most 1.6 standard errors. For a thin
-  wall about the part (thickness / diameter) is lost: 1% at 0.01, 9% at 0.1. In a plate as thick as the hole is wide only
-  half of the conductance is left.
-- **Only the edge has to be thin.** The plate itself stays thick, to be flat and stiff. With a land of 0.1 mm and a cone of
-  45° behind it the plate of 10 mm has 0.967 of $A\,v/4$, with 60° 0.986. With 60° and no land at all it is 0.995. A
-  steep cone of 30° (0.910) or a land of 1 mm (0.907) costs about 9%. A wide flat recess serves as well (0.974).
-- **A correction alone is not as good.** The loss can be calculated, but the formula needs the thickness, and it assumes that
-  molecules leave the wall with the cosine distribution. If they were reflected as by a mirror, none would come back in a
-  straight hole. How the wall reflects can therefore matter by at most the loss itself: up to half of $A\,v/4$ for the
-  straight hole in the thick plate, but only 1% for a hole with a thickness of 0.01 diameters.
-- **Either side.** The conductance between two large volumes is the same with the cone up- or downstream (45°: 8.94 l/s and
-  8.93 ± 0.04 l/s).
-
-These are conductances between two large volumes: the hole must be small against the vessels on both sides.
+Four examples from the textbook, an orifice, conductances in series, the measurement of a pumping speed and a
+pumping surface with holes, are in [textbook.md](textbook.md).
 
 ## Accuracy
 
