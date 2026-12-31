@@ -9,6 +9,8 @@ second number.
   with the days on which getters were activated.
 - `shinku.research.dynamics.forecast` can have getters that fill with gas and are activated again (`getter`, `capacity`, `taken`,
   `activated`); the bellows of the SuperKEKB example shows it.
+- Documentation: the comparison of temperatures at the HER masks with the light of the present version (calculated / measured
+  1.33 instead of 1.32), and the dates on which the getters were activated in the winter stop.
 - Documentation: the gain by importance sampling, measured with 64 runs, is a factor of 2.7 in macro-photons, not 4.
 - Lifetime (`shinku-kagero`) and `shinku-kiryu factor`: gauges at the same place of the ring, also at 0 and at the
   circumference, count as one with the mean of their factors. Before, the order of the lines in the table decided. A

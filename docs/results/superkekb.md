@@ -240,7 +240,7 @@ counted from the temperature without beam.
 | | calculated | measured | calculated / measured |
 |---|---|---|---|
 | LER, one place | 3.8 K/A | 3.9 K/A | 0.98 |
-| HER, 14 of the 16 places | 10.5 to 23.8 K/A | 7.4 to 19.0 K/A | 1.32 ± 0.10 (standard deviation between the places) |
+| HER, 14 of the 16 places | 10.9 to 24.6 K/A | 7.4 to 19.0 K/A | 1.33 ± 0.10 (standard deviation between the places) |
 
 The bars of the measurements hold 10 to 90 % of the readings with a steady beam. They do not contain the
 error of the thermometers.
@@ -254,11 +254,11 @@ changes by a factor of 2.5 from place to place (correlation 0.98).
 
 - So the distribution of the light over the masks agrees, and something common to them does not. The flow is
   the first candidate: 5.1 L/min on each side was taken for all masks from the meter of one of them, and that meter is
-  doubtful. With 1.4 times this flow the ratio would be 0.97, but no other measurement of the flow confirms that.
+  doubtful. With 1.4 times this flow the ratio would be 0.98, but no other measurement of the flow confirms that.
   The bars of the calculation show ± 20 % of the flow.
 - Two places on one beam pipe, the two measured points at 24 K/A, are left out of the ratio. They are hotter than
   their neighbours with the same heat, and the difference grew during the run. The reason is not known. With them the
-  ratio is 1.26.
+  ratio is 1.27.
 
 In both, the cooling of the neighbouring bellows and the contact between the flanges are assumptions as well. These
 are a few places, not a test of the whole ring.
@@ -302,8 +302,8 @@ the fit, not what changes later.
 - At D02_L17 and D05_L23 the old walls were not clean before either, and the model keeps them as they were. Both fell below that
   level in 2026. A fitted α near 2 is no property of the surface but a sign that this model does not fit there.
 - At seven gauges (all but D01_L15) the readings are 20 to 40 % below the forecast right after the winter stop, during which
-  all getters of the ring were activated anew. The model knows only the dose, not this gain in pumping speed. Between the last six days of
-  2025c and five days at 1.4 A in February the readings per ampere of the five gauges with α from 0.5 to 0.7 fell to 0.52 to 0.66
+  all getters of the ring were activated anew, section by section between 14 and 20 January 2026. The model knows only the dose, not
+  this gain in pumping speed. Between the last six days of 2025c and five days at 1.4 A in February the readings per ampere of the five gauges with α from 0.5 to 0.7 fell to 0.52 to 0.66
   times; the dose alone would give 0.8. Fresh getters fit this. Whether they are the only reason has not been shown.
   D01_L15 reads close to its lower limit and could not show such a step.
 - One yield stands for all gases, and the gauges at 10⁻⁸ Pa (D03_L04 and D01 before the shutdown) are at their lower limit:
@@ -312,8 +312,9 @@ the fit, not what changes later.
 ### A bellows replaced in the winter stop
 
 Between 2025c and 2026ab a bellows was replaced near the gauge D11_L21, the beam pipes there were inspected and cleaned, and all
-getters of the ring were activated. The same script fits the first 600 A h after the stop and leaves the other 3400 A h to
-[`forecast`](../research.md#getters-that-fill-and-are-activated-again).
+getters of the ring were activated. In the mean of the gauges of this section the pressure rose to 10⁻⁴ Pa and fell again on
+24 and 25 December, after the work, and once more on 15 January, with the rest of the ring. The same script fits the first 600 A h
+after the stop and leaves the other 3400 A h to [`forecast`](../research.md#getters-that-fill-and-are-activated-again).
 
 ![Readings of the gauge D11_L21 next to a replaced bellows against the beam dose, with three fits and forecasts](img/superkekb_bellows.png)
 
