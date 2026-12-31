@@ -5,7 +5,7 @@ with its optics (docs/python.md). The parts are in ``shinku.kosen`` (light and h
 ``shinku.kiryu`` (gas and pressure) and ``shinku.kagero`` (beam lifetime).
 """
 
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 _FROM = {"load": "case", "Case": "case", "Result": "result", "InputError": "inputfile",
          "Lattice": "sad.lattice", "SadError": "sad.runner"}
 __all__ = ["Case", "InputError", "Lattice", "Result", "SadError", "load"]

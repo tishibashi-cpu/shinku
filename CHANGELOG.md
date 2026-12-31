@@ -3,7 +3,7 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
-## 0.2.2 (not released yet)
+## 0.2.2 (2026-12-31)
 
 - SuperKEKB example `conditioning.py`: also a gauge next to a bellows replaced in the winter stop,
   with the days on which getters were activated.
