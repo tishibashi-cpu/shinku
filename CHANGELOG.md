@@ -3,7 +3,7 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
-## 0.2.3 (not released yet)
+## 0.3.0 (2026-12-31)
 
 - `shinku-sadcheck`: `tbende_exit_ramp` is reported as `BUG` and its patch is applied by `--fix` alone; the maintainer of
   SAD has confirmed the bug. SAD builds are checked once more after the update.
