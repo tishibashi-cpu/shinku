@@ -1,7 +1,11 @@
 """Chambers without an accelerator, conductances, the line, and the command."""
 
 import json
+import os
 import re
+import subprocess
+import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -301,3 +305,20 @@ def test_figures(tmp_path):
     plots.plot_wall(r, "H2")
     plots.plot_balance(r)
     plots.plot_speeds({"a": {"H2": 1.0, "N2": 0.5}, "b": {"H2": 0.7}})
+
+
+def test_example_of_the_orifice(tmp_path):
+    pytest.importorskip("matplotlib")
+    ex = Path(__file__).resolve().parents[1] / "examples/chamber/orifice.py"
+    r = subprocess.run([sys.executable, ex, tmp_path, "20000"], check=True, capture_output=True,
+                       text=True, env={**os.environ, "MPLBACKEND": "Agg"})
+    q = {k.strip(): (float(v), float(e)) for k, v, e in
+         re.findall(r"^  (.*?)\s+(0\.\d+) \+- (0\.\d+)$", r.stdout, re.M)}
+    # a straight hole as thick as it is wide; the edges in the order of their losses
+    assert q["straight hole"][0] == pytest.approx(tube_transmission(1, 1), abs=0.015)
+    w = [q[f"cone {a} deg, land 0.1 mm"][0] for a in (30, 45, 60)]
+    assert 0.88 < w[0] < w[1] < w[2] < 1
+    assert q["cone 60 deg, land 1 mm"][0] < tube_transmission(0.1, 1) + 0.01
+    for t, a, e, b in re.findall(r"diameter (\S+): (\S+) \+- (\S+), Berman (\S+)", r.stdout):
+        assert abs(float(a) - float(b)) < 5 * float(e) + 1e-3, t
+    assert (tmp_path / "orifice.png").exists()

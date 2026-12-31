@@ -11,6 +11,8 @@ second number.
   the pipe and the reason for the differences at the L edge of copper and above 5 keV.
 - `shinku.kiryu.line.Line` has `outgassing`, the thermal outgassing of the wall per area, and `side`, a closed space
   beside the line behind a conductance, with its own gas and pump (`side_pressures`).
+- Example `examples/chamber/orifice.py`: conductance of an orifice against theory, and why the plate is thin around the hole
+  (docs/chambers.md).
 
 ## 0.2.2 (2026-12-31)
 
