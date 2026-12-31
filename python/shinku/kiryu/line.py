@@ -38,6 +38,7 @@ class Line:
         self.duct = np.broadcast_to(np.asarray(duct, dtype=float), self.s.shape).copy()
         self.speed = np.zeros(len(self.s))          # [m^3/s] per cell
         self.gas = np.zeros(len(self.s))            # [Pa m^3/s] per cell
+        self.sides = {}                             # name -> cell, conductance, gas, speed
 
     def _put(self, value, s):
         if np.ndim(s) == 0:
@@ -62,6 +63,40 @@ class Line:
         """Gas at a place [Pa m^3/s], or per metre over a range."""
         self.gas += self._put(_checked(rate, "gas"), s)
         return self
+
+    def outgassing(self, rate, width, s=None):
+        """Thermal outgassing of the wall: rate per area [Pa m^3/(s m^2)] times the width of the
+        wall, the length around its inside [m]. Each is one number or one per cell; s: only over
+        this range. A warmer wall: ``rate=Outgassing(...)(temperature)``."""
+        q = _checked(np.asarray(rate, dtype=float) * _checked(width, "width"), "rate")
+        self.gas += q * (self.length if s is None else self._put(1.0, s))
+        return self
+
+    def side(self, name, s, conductance, gas=0.0, speed=0.0):
+        """A closed space beside the line at a place s, behind a conductance [m^3/s]: the space
+        behind a movable part, a bellows, a gauge port. gas: what its own surfaces give off
+        [Pa m^3/s]; speed: a pump inside [m^3/s]. ``side_pressures`` gives the pressure in it.
+
+        In the steady state a space with neither gas nor pump changes nothing: it has the
+        pressure of the line. Without a pump all of its gas goes into the line."""
+        c, q, u = float(conductance), float(gas), float(speed)
+        if name in self.sides:
+            raise ValueError(f"there is already a side space {name!r}")
+        if np.ndim(s) != 0:
+            raise ValueError("a side space is at one place")
+        if not (np.isfinite(c) and c > 0):
+            raise ValueError("conductance must be finite and above 0")
+        _checked(q, "gas"), _checked(u, "speed")
+        at = self._put(1.0, s)
+        self.gas += at * q * c / (c + u)
+        self.speed += at * u * c / (c + u)
+        self.sides[name] = int(np.argmax(at)), c, q, u
+        return self
+
+    def side_pressures(self, pressure):
+        """{name: pressure in the side space [Pa]} for the pressures from ``solve``."""
+        return {k: float((q + c * pressure[i]) / (c + u))
+                for k, (i, c, q, u) in self.sides.items()}
 
     def solve(self):
         """Pressure in the middle of the cells [Pa]. For a difference of two states, whose gas can be

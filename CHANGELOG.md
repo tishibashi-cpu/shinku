@@ -9,6 +9,8 @@ second number.
   SAD has confirmed the bug. SAD builds are checked once more after the update.
 - Documentation: the comparison with the published curves of synrad3d and Synrad+ names the source of the dimensions of
   the pipe and the reason for the differences at the L edge of copper and above 5 keV.
+- `shinku.kiryu.line.Line` has `outgassing`, the thermal outgassing of the wall per area, and `side`, a closed space
+  beside the line behind a conductance, with its own gas and pump (`side_pressures`).
 
 ## 0.2.2 (2026-12-31)
 
