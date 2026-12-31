@@ -7,6 +7,8 @@ second number.
 
 - SuperKEKB example `conditioning.py`: also three gauges next to bellows replaced in the winter stop,
   with the days on which getters were activated.
+- `shinku.research.dynamics.forecast` can have getters that fill with gas and are activated again (`getter`, `capacity`, `taken`,
+  `activated`); the bellows of the SuperKEKB example show it.
 
 ## 0.2.1 (2026-12-31)
 

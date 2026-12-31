@@ -7,7 +7,8 @@ Each gauge is looked at alone. Its reading per ampere is that of the old walls, 
 shutdown, plus gas from the new surface, whose yield falls as (1 + dose/D0)^-alpha with a dose that
 starts from 0. The size of the new part and alpha are fitted to the run 2025c only; ``forecast``
 then goes on through 2026ab. The second part does the same for bellows that were replaced in the
-winter stop between the two runs, from the first 600 A h of 2026ab.
+winter stop between the two runs, from the first 600 A h of 2026ab, and also with getters that
+fill and are activated again.
 """
 
 import sys
@@ -15,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
+from shinku.constants import K_BOLTZMANN
 from shinku.kiryu.line import Line
 from shinku.kosen.plots import INK, MUTED, style
 from shinku.research.dynamics import forecast
@@ -112,10 +114,34 @@ q = data["dose_Ah"][since] - 601.0                          # beam dose since th
 fit = q < 600
 # days without beam on which these gauges rose slowly to 5e-4 Pa: getters activated once more [A h]
 ACTIVATED = {"D11_L21": (378, 1156), "D04_L02": (378, 1156, 2938), "D04_L03": (378, 1156, 2938)}
+
+# Getters that fill: speed s0 (that of the other pumps is 1) times exp(-taken/capacity). All
+# combinations of alpha, s0 and capacity at once, as the cells of a line that do not touch.
+grid = [v.ravel() for v in np.meshgrid(np.arange(0.2, 1.61, 0.05), np.geomspace(0.3, 30, 13),
+                                       np.geomspace(0.1, 1e3, 25), indexing="ij")]
+many = Line(np.arange(len(grid[0]) + 1.0), 1e-30)
+many.pump(1.0, (0, len(grid[0])))                          # 1 per cell of 1 m
+UNIT = 1 / (K_BOLTZMANN * 293.15)                           # a gas load of 1 at the first dose
+
+
+def fill_and_activate(y, times):
+    """The curve with getters on the days q, the best (alpha, s0, capacity), and the days compared."""
+    ends = np.unique(np.r_[0, np.geomspace(1, 4200, 300), times])
+    r = forecast(many, np.ones((len(ends) - 1, len(grid[0]))), np.diff(ends), UNIT, D0, grid[0],
+                 getter=grid[1], capacity=grid[2], activated=np.isin(ends[:-1], times)[:, None])
+    curve = np.log(r.pressure[np.searchsorted(ends, q, side="right") - 1]).T
+    settled = np.all([(q < t) | (q > t + 100) for t in times], axis=0)  # not the gas of the heating
+    miss = np.log(y) - curve
+    use = settled & fit
+    size = miss[:, use].mean(1)
+    i = np.argmin(np.abs(miss[:, use] - size[:, None]).mean(1))
+    return np.exp(curve[i] + size[i]), [v[i] for v in grid], settled
+
+
 print("\nbellows replaced in the winter; readings in 1e-8 Pa/A, fit to the first 600 A h"
       "\n         before  first day  600 A h  June   gas of the old walls   alpha"
       "   measured / forecast after 600 A h (95 % within)")
-fig, ax = plt.subplots(1, 3, figsize=(11, 3.6), sharex=True, layout="constrained")
+fig, ax = plt.subplots(1, 3, figsize=(11, 3.9), sharex=True, layout="constrained")
 for a, g in zip(ax, ("D11_L21", "D04_L02", "D04_L03")):
     per_a = data[g] / data["current_A"]
     y, last = per_a[since], np.median(per_a[before][-10:])
@@ -130,6 +156,13 @@ for a, g in zip(ax, ("D11_L21", "D04_L02", "D04_L03")):
         head = ""
         a.plot(q[fit], line[fit], color=c, lw=1.4)
         a.plot(q[~fit], line[~fit], color=c, lw=1.4, ls="--", label=f"gas of the old walls: {name}")
+    line, best, settled = fill_and_activate(y, ACTIVATED[g])
+    x = (y / line)[~fit & settled]
+    print(f"{'':41}   {'none, getters fill':20}{best[0]:8.2f}{np.median(x):10.2f}  "
+          "({:.2f} to {:.2f})".format(*np.percentile(x, [2.5, 97.5]))
+          + f"   s0 {best[1]:.2g}, capacity {best[2]:.2g}")
+    a.plot(q[fit], line[fit], color="#2a9d5c", lw=1.4)
+    a.plot(q[~fit], line[~fit], color="#2a9d5c", lw=1.4, ls="--", label="none, and getters that fill")
     a.axhline(last, color=MUTED, lw=1.2, ls=":", label="before the stop")
     for k, x in enumerate(ACTIVATED[g]):
         a.axvline(x, color=MUTED, lw=1, alpha=0.6, zorder=0, label=None if k else "getters activated")
@@ -140,5 +173,5 @@ for a, g in zip(ax, ("D11_L21", "D04_L02", "D04_L03")):
     style(a, None, None)
 fig.supxlabel("beam dose since the winter stop [A h]; fit to 600, then forecast (dashed)", fontsize=10)
 fig.supylabel("reading per current [Pa/A]", fontsize=10)
-fig.legend(*ax[0].get_legend_handles_labels(), loc="outside upper center", ncols=5, frameon=False)
+fig.legend(*ax[0].get_legend_handles_labels(), loc="outside upper center", ncols=3, frameon=False)
 fig.savefig(out / "superkekb_bellows.png", dpi=130)

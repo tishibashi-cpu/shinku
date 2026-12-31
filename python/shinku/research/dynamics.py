@@ -26,6 +26,7 @@ class Forecast(NamedTuple):
     yields: np.ndarray        # mean yield of the interval, in the unit of eta
     pressure: np.ndarray      # at that yield [Pa]
     loss: np.ndarray | None   # weights @ pressure per interval, or None
+    taken: np.ndarray | None = None   # gas in the getters at the end of each interval [Pa m³]
 
 
 def ion_feedback(line, eta, sigma):
@@ -125,6 +126,10 @@ def forecast(
     speed_factor=1.0,
     temperature=293.15,
     weights=None,
+    getter=None,
+    capacity=None,
+    taken=0.0,
+    activated=False,
 ) -> Forecast:
     """Pressure over a history of operation, with the dose of every cell counted by itself.
 
@@ -138,8 +143,14 @@ def forecast(
     interval only; both intervals x cells, or (intervals, 1). temperature: at which molecules are
     turned into Pa m³ [K]. weights: as in ``sensitivity``, for the loss.
 
-    The yield is the exact mean over each interval, and the pressure the steady one for it: gas that a
-    getter has taken up, or a pump-down, is not included. The gas of the line stays as it is."""
+    getter: speed of fresh getters [m³/s], besides the pumps of the line. It falls as
+    exp(-taken/capacity) with the gas they have taken up [Pa m³]; taken: before the start. Where
+    activated (intervals x cells, or (intervals, 1)) is true, they are fresh again at the start of the
+    interval. The gas set free by the heating is not included. speed_factor leaves getters alone.
+
+    The yield is the exact mean over each interval, and the pressure the steady one for it; a pump-down
+    is not included. While getters fill, the pressure is held constant within an interval, so
+    take intervals in which their speed changes little. The gas of the line stays as it is."""
     f = _array(flux)
     if f.ndim != 2 or not len(f) or f.shape[1] != len(line.s):
         raise ValueError("flux must be intervals by cells")
@@ -153,6 +164,18 @@ def forecast(
     speed = _array(speed_factor, f.shape)
     if np.any(keep > 1):
         raise ValueError("retain must be from 0 to 1")
+    if (getter is None) != (capacity is None):
+        raise ValueError("getter and capacity go together")
+    if getter is None:
+        if np.any(activated) or np.any(taken):
+            raise ValueError("activated and taken need getter")
+        fresh = np.zeros(line.s.shape)
+    else:
+        fresh = _array(getter, line.s.shape)
+        full = _array(capacity, line.s.shape, True)
+        filled = _array(taken, line.s.shape) / full
+        renew = np.broadcast_to(np.asarray(activated, bool), f.shape)
+        amount = np.empty_like(f)
     matrix = _matrix(line)
     doses, yields, pressures = (np.empty_like(f) for _ in range(3))
     for j, phi in enumerate(f):
@@ -164,9 +187,31 @@ def forecast(
         mean *= np.divide(np.log1p(u), u, out=np.ones_like(u), where=u != 0)
         yields[j] = y * (1 + d / d0) ** (-a) * mean
         doses[j] = d = _array(d + delta)
-        if not np.any(line.speed * speed[j] > 0):
+        if not np.any(line.speed * speed[j] + fresh > 0):
             raise ValueError("no active pump in interval")
-        lu = splu((matrix + diags(line.speed * (speed[j] - 1))).tocsc())
-        pressures[j] = _array(lu.solve(line.gas + K_BOLTZMANN * t[j] * phi * yields[j]))
+        base = matrix + diags(line.speed * (speed[j] - 1))
+        gas = line.gas + K_BOLTZMANN * t[j] * phi * yields[j]
+        if getter is None:
+            pressures[j] = _array(splu(base.tocsc()).solve(gas))
+            continue
+        filled = np.where(renew[j], 0.0, filled)
+        pressures[j], filled = _fill(base, gas, fresh, filled, full, dt[j])
+        amount[j] = filled * full
     loss = None if weights is None else np.sum(pressures * _array(weights, f.shape), axis=1)
-    return Forecast(doses, yields, pressures, loss)
+    return Forecast(doses, yields, pressures, loss, None if getter is None else amount)
+
+
+def _fill(base, gas, fresh, filled, full, dt):
+    """Pressure, and taken/capacity at the end, of an interval with getters that fill. At constant p,
+    dx/dt = S exp(-x) p / C gives x1 = x0 + ln(1 + S exp(-x0) p dt / C), and the getters take
+    C (x1 - x0) / dt. The balance is concave in p, so Newton's method from 0 rises to the solution."""
+    speed = fresh * np.exp(-filled)
+    p = np.zeros_like(gas)
+    for _ in range(100):
+        u = speed * p * dt / full
+        left = gas - base @ p - full * np.log1p(u) / dt
+        step = splu((base + diags(speed / (1 + u))).tocsc()).solve(left)
+        p = np.maximum(p + step, 0)
+        if np.all(np.abs(step) <= 1e-12 * np.max(p)):
+            return _array(p), filled + np.log1p(speed * p * dt / full)
+    raise ValueError("the filling of the getters did not converge")

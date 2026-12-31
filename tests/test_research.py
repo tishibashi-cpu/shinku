@@ -230,6 +230,42 @@ def test_forecast_history():
         forecast(line, np.ones((1, 5)), 1, 1, 1, 0.8, retain=1.5)
 
 
+def test_forecast_getters_fill():
+    """One cell: x + e^x S/G = S/G + (gas let in) / C exactly, for getters G and other pumps S."""
+    line = Line([0, 1], 1.0, ring=True).pump(0.5, 0)
+    g, c, n = 2.0, 3.0, 2000
+    unit = 1 / (K_BOLTZMANN * 293.15)                       # eta for 1 Pa m^3/s at flux 1
+    on = np.zeros((n, 1), bool)
+    on[n // 2] = True
+    r = forecast(line, np.ones((n, 1)), 20 / n, unit, 1, 0, getter=g, capacity=c, activated=on)
+    x = r.taken[:, 0] / c
+    let = np.arange(1, n // 2 + 1) * 20 / n
+    np.testing.assert_allclose(x[:n // 2] + np.exp(x[:n // 2]) * 0.5 / g, 0.5 / g + let / c, rtol=1e-3)
+    np.testing.assert_allclose(r.taken[n // 2:], r.taken[:n // 2], rtol=1e-9)      # fresh again
+    assert r.pressure[0, 0] == pytest.approx(1 / 2.5, rel=1e-2)
+    assert np.all(np.diff(r.pressure[:n // 2, 0]) > 0)
+    # what is let in is pumped away or in the getters
+    assert 0.5 * r.pressure[:n // 2].sum() * 20 / n + r.taken[n // 2 - 1, 0] == pytest.approx(10)
+
+
+def test_forecast_getters_along_a_line():
+    line = ring()
+    kw = dict(flux=np.ones((3, 5)), duration=1, eta=1e20, scale=1, alpha=0.5)
+    # so large a capacity that they never fill: ordinary pumps
+    pumps = ring().pump(0.2, 2.5)
+    where = pumps.speed - line.speed
+    r = forecast(line, **kw, getter=where, capacity=1e9)
+    np.testing.assert_allclose(r.pressure, forecast(pumps, **kw).pressure, rtol=1e-6)
+    # full from the start: as if there were none
+    r = forecast(line, **kw, getter=where, capacity=1e-3, taken=1.0)
+    np.testing.assert_allclose(r.pressure, forecast(line, **kw).pressure, rtol=1e-6)
+    assert forecast(line, **kw).taken is None
+    for bad in (dict(getter=1), dict(capacity=1), dict(activated=True), dict(taken=1),
+                dict(getter=1, capacity=0)):
+        with pytest.raises(ValueError):
+            forecast(line, **kw, **bad)
+
+
 def test_forecast_with_a_yield_of_kiryu():
     """Far above d0 both laws are the same; photons per metre, as in ``Yield``."""
     line, y = ring(), Yield(1e-3, 0.8, 1e20)

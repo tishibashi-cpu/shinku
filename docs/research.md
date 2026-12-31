@@ -143,8 +143,34 @@ for the whole ring shows none of this.
 At [SuperKEKB](results/superkekb.md#new-surfaces-after-a-shutdown), a fit to the first six weeks after a shutdown foretold the
 next five months within a factor of 1.6 at seven of eight gauges (medians).
 
-The pressure is the steady one for the mean yield of each interval. Pump-down, gas stored in getters and their
-saturation are not included.
+### Getters that fill and are activated again
+
+With `getter` and `capacity`, `forecast` also counts the gas that the getters of every cell have taken up, $N$. Their speed falls
+as
+
+$$
+S(N) = S_0\, e^{-N/C} , \qquad \frac{dN}{dt} = S(N)\, p ,
+$$
+
+and `activated` marks the intervals at whose start they are fresh again ($N = 0$):
+
+```python
+r = forecast(line, flux, seconds, eta, scale, alpha,
+             getter=speed,              # fresh, m^3/s per cell, besides the pumps of the line
+             capacity=capacity,         # Pa m^3 per cell that lowers the speed by a factor e
+             activated=activated)       # intervals x cells, true or false
+r.taken                                 # Pa m^3 in the getters at the end of each interval
+```
+
+This is for one gas; other gases that fill the same getter are not counted. Hydrogen goes into the bulk and needs a capacity of
+its own. The exponential is an assumption; where a measured curve of the getter is known, take $C$ from it. The gas
+set free by the heating is left out, so readings soon after an activation lie above the curve. Within an interval the pressure is
+constant; take intervals in which the speed changes little. In one cell the result agrees with the exact solution to
+10⁻³ (1000 intervals, `tests/test_research.py`).
+
+[Three gauges of SuperKEKB](results/superkekb.md#bellows-replaced-in-the-winter-stop) show what it can do and what not.
+
+The pressure is the steady one for the mean yield of each interval; a pump-down is not included.
 
 ## Ions and a warm wall
 
