@@ -3,6 +3,10 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
+## 0.3.1 (not released yet)
+
+- Documentation: corrected the DOI of chapter G1 of the VDI Heat Atlas (heat transfer to the cooling water).
+
 ## 0.3.0 (2026-12-31)
 
 - `shinku-sadcheck`: `tbende_exit_ramp` is reported as `BUG` and its patch is applied by `--fix` alone; the maintainer of
