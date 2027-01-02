@@ -1,13 +1,13 @@
 ---
 myst:
   html_meta:
-    description: "Longitudinal impedance of a round resistive beam pipe and the heating by bunches, with Shinku's Hamon module."
+    description: "Longitudinal impedance of resistive beam pipes and the heating by bunches, with Shinku's Hamon module."
 ---
 
 # Hamon: impedance of the chamber
 
 `shinku.hamon` is about the electromagnetic fields that the bunches leave behind in the chamber: the impedance, and the power that
-the beam loses to it. It is new. So far it has the resistance of round beam pipes, also of many in a ring; it needs no SAD and is called
+the beam loses to it. It is new. So far it has the resistance of uniform beam pipes of any cross section, also of many in a ring; it needs no SAD and is called
 from Python only. Its functions may still change, and they have been tested against theory, not against measurements.
 
 ## Impedance of the wall
@@ -44,7 +44,7 @@ low, high = frequency_range(0.020, 5.8e7, 2e-3)    # where this holds to 1 %, fo
   beam pipe changes the current in the wall. The function gives a value outside the range too, without a warning.
 - At 0 the result is 0, so that integrals over the frequency can start there. This is not the resistance for a direct
   current.
-- **Not included:** coatings, roughness, steps, gaps and other shapes than round. In good conductors at high frequencies the mean free
+- **Not included:** coatings, roughness, steps and gaps. Other shapes than round are [below](#other-cross-sections). In good conductors at high frequencies the mean free
   path of the electrons matters as well (anomalous skin effect), and `frequency_range` does not know this: in copper at room
   temperature it is 0.04 µm, a tenth of the skin depth at 29 GHz.
 
@@ -70,7 +70,7 @@ print(ring.report(1e9))
 |---|---|
 | `name` | of the device; its sections have the same name |
 | `start`, `end` | position [m]; equal for a device without length. Cut a section that goes over the origin in two |
-| `status` | `formula`: a round beam pipe. `approximation`: another shape, taken as round. `not evaluated` |
+| `status` | `formula`: a uniform beam pipe, round or with the radius of [`wall_current`](#other-cross-sections). `approximation`: another wall, taken as such a one. `not evaluated` |
 | `radius`, `conductivity`, `thickness` | inner radius [m], [S/m], wall [m]; not for `not evaluated` |
 | `permeability` | relative to the vacuum, 1 if empty |
 | `material`, `source` | free text, kept in the results |
@@ -154,7 +154,7 @@ length [mm]  filled buckets  power [W]
 - **Outside range:** the share of the power from frequencies where the formula of the wall is off by more than 1 %
   (`frequency_range`). Where it is not small, as for very short bunches, the number is not to be trusted.
 - The power is what the beam loses, and for the resistance of a wall it stays in this wall. W/m is for the whole
-  circumference: for a local temperature one needs its distribution, which is even only in a round pipe with the beam on its axis.
+  circumference: for a local temperature one needs its [distribution](#other-cross-sections), which is even only in a round pipe with the beam on its axis.
   What the warmer wall gives off: [thermal desorption](kiryu.md#thermal-desorption).
 - Steps, gaps, bellows and cavities are not in the sum, and can take much more than the walls.
 - `ProfileBunch(z, density)` takes any shape, e.g. that of [`bunch_shape`](research.md). `loss_factor(impedance, bunch)` takes any function of the
@@ -173,6 +173,68 @@ bunch_heating(1.0, 1000, f_rev, k)                 # W/m at 1 A in 1000 bunches
 `wall_loss_factor` is the integral above in closed form, for a round wall and a Gaussian bunch. It takes the resistivity
 $1/\sigma$; the default is that of copper. `bunch_heating` is $k I^2 / (N_b f_\mathrm{rev})$ for equal bunches.
 
+## Other cross sections
+
+`wall_current` calculates where the current that the beam draws flows in the wall of a uniform pipe of any cross section. The power per
+length goes with the integral of its square along the outline, so there is a round pipe that takes the same. With the radius of
+this one, everything above holds:
+
+```python
+from shinku.hamon.shape import wall_current
+
+current = wall_current([[0.05, 0.02], [-0.05, 0.02], [-0.05, -0.02], [0.05, -0.02]])     # corners [m]; beam=(x, y)
+current.radius                   # 0.02014 m: put it in wall_impedance or a Section
+current.points, current.heat     # places on the wall, and W/m^2 there for 1 W/m
+```
+
+For a shape without sharp edges near the beam the radius is close to the smallest distance of the wall. At a sharp edge that points at the beam the
+density of the power has no limit in this calculation; round the edge as it is in reality if the place matters.
+
+## From the walls and a table of materials
+
+`wall_sections` makes the sections from a [file of walls](geometry.md) and a table of materials (`start`, `end`, `name`, `conductivity`,
+`thickness`, and if wanted `permeability`, `source`, `note`). A material with a note, such as a coating left out, gives an `approximation`.
+
+```python
+from shinku.hamon.walls import read_materials, wall_sections
+from shinku.kosen.wall3d import Wall3D
+
+sections = wall_sections(Wall3D.read("walls.wall3d"), read_materials("materials.csv"), places=magnets)
+ring = Ring(sections, circumference=60)          # magnets: (s, name); each section has the name of the nearest
+```
+
+Evaluated is what lies between two equal cross sections (within 0.1 mm, `same`). Tapers, steps, places with a second tube inside, as the
+jaws of a collimator, and places without a material are `not evaluated`, each with its reason. A file of walls does not know bellows, gaps of
+flanges, pumping ports or cavities: these are not even in the list. `python3 examples/hamon/walls.py`, for an invented ring:
+
+```text
+round  same power as a round pipe of 40.00 mm; at 1 W/m at most 3.98 W/m^2, at |x| = 34, |y| = 21 mm
+slots  same power as a round pipe of 34.02 mm; at 1 W/m at most 9.15 W/m^2, at |x| = 34, |y| = 9 mm
+box    same power as a round pipe of 31.38 mm; at 1 W/m at most 13.10 W/m^2, at |x| = 1, |y| = 30 mm
+
+sum of the evaluated parts: 43.99 W, loss factor 0.07033 V/pC, 87.98 eV per electron and turn
+0.5 A in 80 of 80 buckets, 1.25 to 1.25 nC, rms length 6 mm
+each bunch alone; with the fields of the others -0.38 %
+length: formula 19.7 m, approximation 34.999 m, not evaluated 5.301 m, not listed 0 m; steps not evaluated: 0
+  section start [m]  power [W]    [W/m]  outside range
+  Q1         0      5.642    0.564      2.4e-07 %
+  Q1        10       not evaluated
+  B1      10.3      6.435    0.663        4e-07 %
+  Q2        20      9.074    0.907        1e-06 %  (approximation)
+  Q3        30       not evaluated
+  Q3   30.0005      1.967    0.984      1.3e-06 %  (approximation)
+  Q3        32       not evaluated
+  B2   32.0005      20.87    0.907        1e-06 %  (approximation)
+  Q4        55       not evaluated
+  Q4      59.7       not evaluated
+
+material       length [m]  power [W]
+aluminium              35      31.91
+copper               19.7      12.08
+```
+
+For a real one: [SuperKEKB](results/superkekb.md#power-lost-to-the-resistance-of-the-walls).
+
 ## Checks
 
 `tests/test_hamon.py`: `wall_impedance` against the field in the beam pipe and the metal with Bessel functions, with the finite
@@ -180,4 +242,5 @@ wall: inside `frequency_range` the difference stays within the tolerance, for fo
 a Gaussian bunch gives `wall_loss_factor`, to 10⁻⁶. A uniform ring cut into 1 to 1000 sections at random has the same
 impedance to 10⁻¹², and the sections add up to the whole. The loss factor and the power with overlapping, unequal bunches
 agree with the energy in a constant resistance calculated in time, to 10⁻⁹. The effect of the other bunches on the loss to a wall agrees with
-its expansion, $\zeta(-\tfrac12)$ against the integral, within 0.2 % of the effect.
+its expansion, $\zeta(-\tfrac12)$ against the integral, within 0.2 % of the effect. `wall_current` gives the closed solutions for a beam off the axis of a round pipe,
+for rectangles and for parallel plates, within 0.02 % of the radius.

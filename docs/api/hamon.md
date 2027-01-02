@@ -16,6 +16,20 @@ How to use them: [Hamon](../hamon.md).
    :members:
 ```
 
+## shape
+
+```{eval-rst}
+.. automodule:: shinku.hamon.shape
+   :members:
+```
+
+## walls
+
+```{eval-rst}
+.. automodule:: shinku.hamon.walls
+   :members:
+```
+
 ## heating
 
 ```{eval-rst}

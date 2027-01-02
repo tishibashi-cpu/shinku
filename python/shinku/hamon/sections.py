@@ -20,12 +20,13 @@ _NEAR = 1e-9            # positions closer than this are the same [m]
 class Section:
     """A piece of the ring from start to end [m].
 
-    status: "formula" for a round beam pipe; "approximation" where another shape or wall has been
-    replaced by a round one, with the way it was done in note; "not evaluated", with the reason in
-    note. The first two need the inner radius [m], the conductivity [S/m] and the thickness of the
-    wall [m]. permeability: relative to the vacuum. name: of the device; the sections of one
-    device have the same name. source: where the numbers come from. A device without length
-    (end = start) is always "not evaluated"."""
+    status: "formula" for a uniform beam pipe, round or with the radius of ``wall_current``;
+    "approximation" where the real wall has been replaced by such a one, with the way it was done in
+    note; "not evaluated", with the reason in note. The first two need the inner radius [m], the
+    conductivity [S/m] and the thickness of the wall [m]. permeability: relative to the vacuum.
+    name: of the device; the sections of one device have the same name. source: where the numbers
+    come from. shape: name of the cross section. A device without length (end = start) is always
+    "not evaluated"."""
 
     name: str
     start: float
@@ -38,6 +39,7 @@ class Section:
     material: str = ""
     source: str = ""
     note: str = ""
+    shape: str = ""
 
     def __post_init__(self):
         where = f"section {self.name!r} at {self.start} m"
@@ -79,7 +81,8 @@ class Coverage:
     not_evaluated: float        # of the sections with this status
     not_listed: float           # of the ring where there is no section
     devices: tuple              # names of the devices with a part that is not evaluated
-    steps: tuple                # positions [m] where the radius jumps between two evaluated sections
+    steps: tuple                # positions [m] where radius or shape jump between two evaluated sections
+    reasons: dict               # why not evaluated (note): number of sections and their length
 
     @property
     def complete(self) -> bool:
@@ -149,12 +152,17 @@ class Ring:
         for a, b in zip(walls, walls[1:] + walls[:1]):
             meet = (b.start - a.end) % self.circumference
             if (a.evaluated and b.evaluated and min(meet, self.circumference - meet) < _NEAR
-                    and a.radius != b.radius):
+                    and (a.radius, a.shape) != (b.radius, b.shape)):
                 steps.append(b.start)
+        reasons = {}
+        for s in self.sections:
+            if not s.evaluated:
+                n, size = reasons.get(s.note, (0, 0.0))
+                reasons[s.note] = (n + 1, size + s.length)
         return Coverage(length[FORMULA], length[APPROXIMATION], length[MISSING],
                         rest if rest > _NEAR * (len(walls) + 1) else 0.0,
                         tuple(dict.fromkeys(s.name for s in self.sections if not s.evaluated)),
-                        tuple(steps))
+                        tuple(steps), reasons)
 
     def outside_range(self, frequency, tolerance=0.01):
         """Whether the formula is off by more than tolerance (``frequency_range``), for each

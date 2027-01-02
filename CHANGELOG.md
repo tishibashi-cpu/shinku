@@ -12,6 +12,9 @@ second number.
   each section and device, and what is not evaluated.
 - Hamon: `heating.wall_heating`, the power that the bunches lose to the walls by section [W, W/m], for a fill and a shape of the bunch;
   `loss_factor` for any smooth impedance, `GaussianBunch`, `ProfileBunch`, and `line_power` with the fields of the other bunches.
+- Hamon: `shape.wall_current`, the current and the heat in the wall of a pipe of any cross section and the radius of the round pipe that takes the same
+  power; `walls.wall_sections`, the sections of a ring from a file of walls and a table of materials; `Heating.groups`.
+- Example `examples/superkekb/impedance.py`: the power that the bunches lose to the resistance of the walls of both rings.
 
 ## 0.3.1 (2027-01-02)
 

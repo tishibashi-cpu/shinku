@@ -1,0 +1,3 @@
+start,end,name,conductivity,thickness,source,note
+0,20,copper,5.8e7,0.004,invented,
+20,55,aluminium,3.1e7,0.004,invented,thin coating left out

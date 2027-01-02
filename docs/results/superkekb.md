@@ -268,6 +268,35 @@ are a few places, not a test of the whole ring.
 The calculations from the pressure around the interaction point to here use drawings, positions of pumps and settings that
 are not public, so their scripts are not among the examples. Those of the next two sections are, with the measured values.
 
+## Power lost to the resistance of the walls
+
+`examples/superkekb/impedance.py` puts the files of the walls into [Hamon](../hamon.md) (about a minute, with SAD for the lattices). The beam is
+that of the luminosity record of 30 June 2026 ([status page](https://www-linac.kek.jp/skekb/status/web/status_plan.md.html)),
+in 1990 equal bunches.
+
+| | LER | HER |
+|---|---|---|
+| Current | 1.599 A | 1.198 A |
+| Bunch length (rms) | 5.3 mm | 5.7 mm |
+| Evaluated length | 2674 m (89 %) | 2853 m (95 %) |
+| Loss factor of it | 3.26 V/pC | 3.93 V/pC |
+| **Power of it** | **42 kW** | **28 kW** |
+| In the pipes of the arcs | 17.5 W/m | 10.9 W/m |
+| Not evaluated: tapers and steps | 296 m | 112 m |
+| Not evaluated: cavities, chambers at the collision point | 40 m | 49 m |
+| Not evaluated: jaws of collimators, other | 7 m | 2 m |
+
+This is **not the loss of the ring**. Bellows, gaps of flanges, pumping ports, collimators, tapers and cavities are not in it, and
+together they can take more than the walls. There are about 1000 bellows in each ring.
+
+- Assumed: HER copper (5.8 × 10⁷ S/m). LER aluminium alloy (3.1 × 10⁷ S/m) in the arcs and copper in the straight sections; its coating of TiN is left
+  out. The power goes with 1/√conductivity, so 10 % in the conductivity are 5 % in the power.
+- With aluminium alloy also in the straight sections at the collision point and opposite to it, the LER loses 44 kW instead of 42.
+- The cross sections count as they are, with their side chambers: the LER pipe of 90 mm height takes as much as a round one of 88 mm, the HER pipe
+  of 104 × 50 mm as much as a round one of 52 mm.
+- Each bunch is alone here. With the fields of the others, in even distances, the power changes by 0.1 %.
+- All of the power comes from frequencies at which the formula for a wall holds (`frequency_range`).
+
 ## New surfaces after a shutdown
 
 Before the run 2025c (November and December 2025) some places of the LER were opened: a collimator was moved from D06V2 to

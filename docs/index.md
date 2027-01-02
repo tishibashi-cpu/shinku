@@ -15,7 +15,7 @@ chamber can also be computed on its own, without an accelerator and without SAD.
 | **Kosen** ("ray") | Where does the synchrotron radiation land, directly and after reflections, and how hot does the wall get? |
 | **Kiryu** ("rarefied flow") | How much gas does the wall release, and what is the pressure on the wall and along the beam? |
 | **Kagero** ("mayfly") | How long does the beam live, and where is it lost? |
-| **Hamon** ("ripples", new) | What impedance does the chamber have, and how much power do the bunches leave in it? So far for round beam pipes. |
+| **Hamon** ("ripples", new) | What impedance does the chamber have, and how much power do the bunches leave in it? So far for the resistance of uniform beam pipes. |
 
 - **New here:** [Getting started](getting_started.md) installs Shinku and runs a first case: a
   chamber without SAD, or a piece of a ring with SAD ([which SAD, and how to build it](sad_build.md)).

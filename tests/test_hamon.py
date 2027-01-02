@@ -21,6 +21,9 @@ from shinku.hamon.loss import (
     wall_loss_factor,
 )
 from shinku.hamon.sections import Ring, Section, read_sections
+from shinku.hamon.shape import wall_current
+from shinku.hamon.walls import Material, read_materials, wall_sections
+from shinku.kosen.wall3d import Wall3D
 
 ROOT = Path(__file__).resolve().parents[1]
 MU0 = 4e-7 * math.pi
@@ -346,7 +349,8 @@ def test_heating_cuts_table_and_errors(tmp_path):
             wall_heating(whole.ring, bunch, current, fill)
 
 
-@pytest.mark.parametrize("name, table", [("ring", "ring_impedance"), ("heating", "ring_heating")])
+@pytest.mark.parametrize("name, table", [("ring", "ring_impedance"), ("heating", "ring_heating"),
+                                         ("walls", "walls_heating")])
 def test_ring_examples(tmp_path, name, table):
     out = subprocess.run([sys.executable, ROOT / f"examples/hamon/{name}.py", tmp_path], check=True,
                          capture_output=True, text=True).stdout
@@ -360,3 +364,135 @@ def test_example(tmp_path):
     subprocess.run([sys.executable, ROOT / "examples/hamon/impedance.py", tmp_path], check=True,
                    env={**os.environ, "MPLBACKEND": "Agg"}, capture_output=True)
     assert (tmp_path / "impedance.png").exists()
+
+
+def circle(radius, n=720):
+    a = np.arange(n) * 2 * math.pi / n
+    return radius * np.stack([np.cos(a), np.sin(a)], axis=1)
+
+
+@pytest.mark.parametrize("off", [0.0, 0.5, 0.8])
+def test_wall_current_of_a_round_pipe(off):
+    """Image charge: density (b^2 - d^2) / (2 pi b r^2); the loss grows by (b^2 + d^2) / (b^2 - d^2)."""
+    w = wall_current(circle(B), beam=(off * B, 0), tolerance=1e-4)
+    r2 = ((w.points - [off * B, 0]) ** 2).sum(axis=1)
+    np.testing.assert_allclose(w.density, (1 - off**2) * B / (2 * math.pi * r2), rtol=2e-3)
+    assert w.radius == pytest.approx(B * (1 - off**2) / (1 + off**2), rel=2e-4)
+    assert w.density @ w.lengths == pytest.approx(1, abs=1e-5)
+    assert w.heat @ w.lengths == pytest.approx(1)
+
+
+@pytest.mark.parametrize("a, b", [(0.03, 0.03), (0.05, 0.02), (0.2, 0.02)])
+def test_wall_current_of_a_rectangle(a, b):
+    """Against the series; far apart sides are parallel plates, which take as much as a round pipe."""
+    def both(a, b):         # integral of the square over the two sides of the length 2 a
+        n = np.arange(1, 4001, 2)
+        return np.sum(np.cosh(np.minimum(n * math.pi * b / (2 * a), 300)) ** -2.0) / (2 * a)
+
+    w = wall_current([[a, b], [-a, b], [-a, -b], [a, -b]], tolerance=1e-4)
+    assert w.radius == pytest.approx(1 / (2 * math.pi * (both(a, b) + both(b, a))), rel=1e-4)
+    if a == 0.2:
+        assert w.radius == pytest.approx(b, rel=1e-4)
+
+
+def test_wall_current_next_to_an_edge():
+    """A thick plate that points at the beam: the result does not depend on how the outline is cut."""
+    p = 0.03 * np.array([[1, 1], [-1, 1], [-1, -1], [1, -1], [1, -0.1], [0.3, -0.1], [0.3, 0.1],
+                         [1, 0.1]])
+    sides = zip(p, np.roll(p, -1, axis=0))
+    more = np.vstack([u + (v - u) * np.arange(7)[:, None] / 7 for u, v in sides])
+    one, two = wall_current(p).radius, wall_current(more[::-1]).radius
+    assert one == pytest.approx(two, rel=3e-3) and 0.2 * 0.03 < one < 0.3 * 0.03
+    assert wall_current(100 * p).radius == pytest.approx(100 * one, rel=2e-3)      # no matter how large
+
+
+def test_wall_current_errors():
+    square = [[1, 1], [-1, 1], [-1, -1], [1, -1]]
+    for outline, beam in ((square, (2, 0)), (square[:2], (0, 0)), ([[1, 2, 3]] * 4, (0, 0)),
+                          (square, (0, math.nan)), (square, 0)):
+        with pytest.raises(ValueError):
+            wall_current(outline, beam)
+
+
+WALLS = """
+&place section = 0, "a", "round" /
+&place section = 10, "a", "near" /
+&place section = 10.001, "b", "flat" /
+&place section = 20, "b", "flat" /
+&place section = 22, "c", "round" /
+&place section = 30, "c", "round" /
+&place section = 30, "c", "away" /
+&place section = 31, "c", "away" /
+&place section = 40, "c", "round" /
+&place section = 50.0000005, "c", "round" /
+&place section = 42, "jaw", "jaw:jaw@START" /
+&place section = 43, "jaw", "jaw:jaw@END" /
+&shape_def name = "round" v(1) = 0, 0, 0.04 /
+&shape_def name = "near" v(1) = 0, 0, 0.04005 /
+&shape_def name = "flat" v(1) = 0.05, 0 v(2) = 0.05, 0.02 v(3) = 0, 0.02 /
+&shape_def name = "away" r0 = 0.1, 0 v(1) = 0, 0, 0.04 /
+&shape_def name = "jaw" v(1) = 0, 0, 0.01 /
+"""
+
+
+def test_sections_from_walls(tmp_path):
+    table = tmp_path / "m.csv"
+    table.write_text("start,end,name,conductivity,thickness,source,note\n0,15,copper,5.8e7,0.003,book,\n"
+                     "15,48,steel,1.4e6,0.003,book,rough\n")
+    wall = Wall3D.parse(WALLS)
+    sections = wall_sections(wall, read_materials(table), circumference=50)
+    got = [(s.start, s.end, s.name, s.status if s.evaluated else s.note, s.shape) for s in sections]
+    assert got == [(0, 10, "a", "formula", "round"), (10, 10.001, "a", "step", ""),
+                   (10.001, 15, "b", "formula", "flat"), (15, 20, "b", "approximation", "flat"),
+                   (20, 22, "b", "the cross section changes", ""),
+                   (22, 30, "c", "approximation", "round"), (30, 30, "c", "step", ""),
+                   (30, 31, "c", "the beam is outside of the cross section", ""),
+                   (31, 40, "c", "the cross section changes", ""),
+                   (40, 42, "c", "approximation", "round"),
+                   (42, 43, "c", "another tube inside", ""), (43, 48, "c", "approximation", "round"),
+                   (48, 50, "c", "no material", "")]
+    assert sections[0].radius == pytest.approx(0.04, rel=1e-3)
+    assert sections[2].radius == pytest.approx(wall_current([[.05, .02], [-.05, .02], [-.05, -.02],
+                                                             [.05, -.02]]).radius, rel=1e-3)
+    assert sections[2].source == "book" and sections[3].note == "rough"
+
+    c = Ring(sections, 50).coverage()
+    assert (c.formula, c.approximation) == pytest.approx((14.999, 20)) and c.not_listed == 0
+    assert c.reasons["the cross section changes"] == (2, pytest.approx(11)) and c.reasons["step"][0] == 2
+    Ring(sections, 50).write(tmp_path / "r.csv", 1e9)
+    assert tuple(read_sections(tmp_path / "r.csv")) == Ring(sections, 50).sections
+
+    # names of the nearest places; strict comparison; the beam in the other pipe
+    named = wall_sections(wall, read_materials(table), places=[(45, "late"), (5, "early")],
+                          circumference=50)
+    assert named[0].name == "early" and named[-1].name == "late"
+    assert wall_sections(wall, read_materials(table), same=1e-6)[0].note == "the cross section changes"
+    other = wall_sections(wall, read_materials(table), beam=(0.1, 0))
+    assert [(s.start, s.end) for s in other if s.evaluated] == [(30, 31)]
+
+
+def test_sections_from_walls_errors(tmp_path):
+    wall = Wall3D.parse(WALLS)
+    with pytest.raises(ValueError, match="overlap"):
+        wall_sections(wall, [Material(0, 9, "a", 1e7, 1e-3), Material(8, 20, "b", 1e7, 1e-3)])
+    with pytest.raises(ValueError, match="behind"):
+        wall_sections(wall, [], circumference=49)
+    for bad in ((1, 1, "a", 1e7, 1e-3), (0, 1, "", 1e7, 1e-3), (0, 1, "a", 0, 1e-3),
+                (0, 1, "a", 1e7, math.nan)):
+        with pytest.raises(ValueError):
+            Material(*bad)
+    for text in ("start,end,name\n0,1,a\n", "start,end,name,colour\n0,1,a,red\n",
+                 "start,end,name,conductivity,thickness\n0,1,a,1e7,x\n"):
+        (tmp_path / "m.csv").write_text(text)
+        with pytest.raises(ValueError, match="m.csv"):
+            read_materials(tmp_path / "m.csv")
+
+
+def test_heating_by_groups_and_the_largest():
+    ring = Ring([wall("a", 0, 30), wall("b", 30, 90, B / 2), missing("c", 90, 95),
+                 wall("a", 95, 100)], 100)
+    h = wall_heating(ring, GaussianBunch(SZ), 0.5, 50)
+    groups = h.groups("name")
+    assert list(groups) == ["b", "a"] and groups["a"] == (35, pytest.approx(h.power[0] + h.power[3]))
+    text = h.report(largest=1)
+    assert "  b " in text and "  a " not in text and "not evaluated: " in text and "1 x, 5 m" in text

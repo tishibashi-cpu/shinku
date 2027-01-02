@@ -49,8 +49,19 @@ class Heating:
         """Relative change of the total by the fields of the other bunches and earlier turns."""
         return self.lines / self.total - 1 if self.total else 0.0
 
-    def report(self) -> str:
-        """Text: what was assumed, the power by section, and what is missing."""
+    def groups(self, field) -> dict:
+        """Evaluated sections by a field of ``Section``, e.g. "name", "material" or "shape": {value:
+        (length [m], power [W])}, the largest power first."""
+        out = defaultdict(lambda: (0.0, 0.0))
+        for s, p in zip(self.ring.sections, self.power):
+            if s.evaluated:
+                old = out[getattr(s, field)]
+                out[getattr(s, field)] = (old[0] + s.length, old[1] + float(p))
+        return dict(sorted(out.items(), key=lambda x: -x[1][1]))
+
+    def report(self, largest=None) -> str:
+        """Text: what was assumed, the power by section, and what is missing. largest: show only so
+        many sections, those with the largest power, and count the sections that are not evaluated."""
         c, full = self.ring.coverage(), self.charges[self.charges > 0]
         what = "ring" if c.complete else "sum of the evaluated parts"
         lines = [f"{what}: {self.total:.4g} W, loss factor {1e-12 * np.nansum(self.loss_factors):.4g} "
@@ -65,8 +76,13 @@ class Heating:
         width = max(len(s.name) for s in self.ring.sections)
         lines.append(f"  {'section':{width}} {'start [m]':>9} {'power [W]':>10} {'[W/m]':>8} "
                      f"{'outside range':>14}")
-        for s, p, q, x in zip(self.ring.sections, self.power, self.per_metre, self.outside):
-            lines.append(f"  {s.name:{width}} {s.start:9g} "
+        rows = list(zip(self.ring.sections, self.power, self.per_metre, self.outside))
+        if largest is not None:
+            lines[-1:-1] = [f"  not evaluated: {why}, {n} x, {size:.4g} m"
+                            for why, (n, size) in c.reasons.items()]
+            rows = sorted((r for r in rows if r[0].evaluated), key=lambda r: -r[1])[:largest]
+        for s, p, q, x in rows:
+            lines.append(f"  {s.name:{width}} {s.start:9.7g} "
                          + (f"{p:10.4g} {q:8.3g} {100 * x:12.2g} %" if s.evaluated else
                             f"{'not evaluated':>19}")
                          + ("  (approximation)" if s.status == "approximation" else ""))
