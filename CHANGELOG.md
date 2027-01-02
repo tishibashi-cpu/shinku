@@ -3,6 +3,10 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
+## 0.3.2 (not released yet)
+
+- Tutorial, part 3: the photons on the wall also for those above 10 eV alone (`e_min`), with a table for the shadow of the mask.
+
 ## 0.3.1 (2027-01-02)
 
 - Documentation: corrected the DOI of chapter G1 of the VDI Heat Atlas (heat transfer to the cooling water).

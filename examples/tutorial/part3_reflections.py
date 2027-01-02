@@ -1,4 +1,4 @@
-"""Tutorial, part 3: reflections (docs/tutorials/reflections.md). About a minute.
+"""Tutorial, part 3: reflections (docs/tutorials/reflections.md). About two minutes.
 
     SHINKU_SAD=/path/to/SAD/bin/gs python3 part3_reflections.py [folder of the figures]
 """
@@ -6,6 +6,7 @@
 import sys
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import numpy as np
 
 import shinku
@@ -33,6 +34,12 @@ rough = dict(sigma=0.4e-6, corr=20e-6)              # rms height, correlation le
 surfaces = {"smooth": Surface(copper), "rough, Kirchhoff": Surface(copper, **rough),
             "rough, facets": Surface(copper, **rough, model="facet")}
 
+
+def dark_total(d):
+    """Photons per second in the shadow."""
+    return d.between(22.11, 22.30).total("photons")[0]
+
+
 cases = {"direct": direct.deposits}
 print("\nabsorbed in one cell (18 to 27 m) and in the shadow (22.11 to 22.30 m)")
 for name, surface in surfaces.items():
@@ -50,9 +57,25 @@ print(f"direct light in the shadow: {soft.photons.sum():.2e} photons/s, "
 bright = cases["direct"].between(21, 21.6)
 print(f"photons on the bend: {bright.photons.sum() / 0.6 * 0.19:.2e} /s on the same length")
 
-ax = plot_profile(cases, np.arange(18, 27.001, 0.05), weight="photons", log=True)
-ax.set_ylim(1e16, 3e19)
-ax.figure.savefig(out / "reflections_profile.png", dpi=130)
+# the same for the photons above 10 eV alone, which release gas; the others are not followed
+E_MIN = 10
+hard = {"direct": direct.on_wall(e_min=E_MIN)}
+print(f"\nphotons above {E_MIN} eV absorbed in the shadow")
+for name, surface in surfaces.items():
+    light = direct.reflected(surface, n_photons=50_000, e_min=E_MIN)
+    hard[name] = light.on_wall(e_min=E_MIN)
+for name, d in hard.items():
+    n, f = d.between(22.11, 22.30).total("photons")
+    print(f"{name:18} {n:.2e} +- {f:.0e} photons/s, {100 * n / dark_total(cases[name]):.0f} % of all")
+
+fig, axes = plt.subplots(2, 1, figsize=(8, 6), sharex=True, sharey=True, layout="constrained")
+for ax, data, title in zip(axes, (cases, hard), ("all photons", f"photons above {E_MIN} eV")):
+    plot_profile(data, np.arange(18, 27.001, 0.05), ax=ax, weight="photons", log=True)
+    ax.set_title(title, loc="left")
+axes[0].set_ylim(1e16, 3e19)
+axes[0].set_xlabel("")
+axes[1].get_legend().remove()
+fig.savefig(out / "reflections_profile.png", dpi=130)
 
 # 3. how often the photons in the shadow were reflected
 dark = cases["rough, Kirchhoff"].between(22.11, 22.30)
