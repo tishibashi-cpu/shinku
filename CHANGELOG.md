@@ -10,6 +10,8 @@ second number.
   imported from `shinku.kiryu.thermal`.
 - Hamon: `sections`, the impedance of a ring made of sections with different radii and materials (`Ring`, `read_sections`): the share of
   each section and device, and what is not evaluated.
+- Hamon: `heating.wall_heating`, the power that the bunches lose to the walls by section [W, W/m], for a fill and a shape of the bunch;
+  `loss_factor` for any smooth impedance, `GaussianBunch`, `ProfileBunch`, and `line_power` with the fields of the other bunches.
 
 ## 0.3.1 (2027-01-02)
 

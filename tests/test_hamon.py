@@ -10,8 +10,16 @@ import numpy as np
 import pytest
 
 from shinku.constants import C_LIGHT
+from shinku.hamon.heating import wall_heating
 from shinku.hamon.impedance import frequency_range, skin_depth, surface_impedance, wall_impedance
-from shinku.hamon.loss import wall_loss_factor
+from shinku.hamon.loss import (
+    GaussianBunch,
+    ProfileBunch,
+    bunch_heating,
+    line_power,
+    loss_factor,
+    wall_loss_factor,
+)
 from shinku.hamon.sections import Ring, Section, read_sections
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -216,12 +224,135 @@ def test_table_there_and_back(tmp_path):
             read_sections(tmp_path / "b.csv")
 
 
-def test_ring_example(tmp_path):
-    out = subprocess.run([sys.executable, ROOT / "examples/hamon/ring.py", tmp_path], check=True,
+SZ = 6e-3
+
+
+def test_loss_factor_of_the_wall_and_convergence():
+    def z(f):
+        return wall_impedance(f, B, SIGMA)
+
+    want = wall_loss_factor(B, SZ, 1 / SIGMA)
+    # Gamma(3/4) c / (4 pi^2 b sigma_z^1.5) sqrt(Z0 / (2 sigma)), as in textbooks
+    assert want == pytest.approx(math.gamma(0.75) * C_LIGHT / (4 * math.pi**2 * B * SZ**1.5)
+                                 * math.sqrt(MU0 * C_LIGHT / (2 * SIGMA)), rel=1e-9)
+    for tolerance in (1e-3, 1e-6, 1e-10):
+        assert loss_factor(z, GaussianBunch(SZ), tolerance) == pytest.approx(want, rel=tolerance)
+    parts = [loss_factor(z, GaussianBunch(SZ), low=a, high=b)
+             for a, b in ((0, 1e9), (1e9, 9e9), (9e9, math.inf))]
+    assert sum(parts) == pytest.approx(want, rel=1e-7) and min(parts) > 0
+    assert loss_factor(z, GaussianBunch(SZ), low=1e14) == 0
+
+
+def test_energy_in_a_resistance_in_the_time_domain():
+    """A constant resistance takes R x integral of I^2 dt, whatever the spectrum does. An
+    inductance takes nothing."""
+    t = np.linspace(-9, 9, 20_001) * SZ / C_LIGHT
+    current = np.exp(-0.5 * (t * C_LIGHT / SZ) ** 2) * C_LIGHT / SZ / math.sqrt(2 * math.pi)    # of 1 C
+    k = loss_factor(lambda f: 50 + 0 * f, GaussianBunch(SZ))
+    assert k == pytest.approx(50 * np.sum(current**2) * (t[1] - t[0]), rel=1e-9)
+    assert loss_factor(lambda f: 1e-9j * f, GaussianBunch(SZ)) == 0
+
+    # unequal bunches that overlap: R (mean of I^2 - (mean of I)^2), as the harmonic 0 is left out
+    q, turn, rms = np.array([1.0, 2.0, 0.0, 0.5, 1.5]) * 1e-9, 1e-8, 0.3
+    t = np.arange(4000) * turn / 4000
+    i = sum(x * np.exp(-0.5 * ((t - (j / 5 + m) * turn) * C_LIGHT / rms) ** 2) for j, x in enumerate(q)
+            for m in (-2, -1, 0, 1, 2)) * C_LIGHT / rms / math.sqrt(2 * math.pi)
+    assert line_power(lambda f: 50 + 0 * f, GaussianBunch(rms), q, 1 / turn) == pytest.approx(
+        50 * (np.mean(i**2) - np.mean(i) ** 2), rel=1e-9)
+
+
+def test_profiles():
+    z = np.linspace(-9, 9, 721) * SZ
+    bunch = ProfileBunch(z + 1.0, 3 * np.exp(-0.5 * (z / SZ) ** 2))     # neither place nor scale matters
+    f = np.linspace(0, 4e10, 50)
+    assert bunch.length == pytest.approx(SZ, rel=1e-9)
+    assert bunch.spectrum(f) == pytest.approx(GaussianBunch(SZ).spectrum(f), abs=1e-12)
+    k = loss_factor(lambda f: wall_impedance(f, B, SIGMA), bunch)
+    assert k == pytest.approx(wall_loss_factor(B, SZ, 1 / SIGMA), rel=1e-6)
+    # a parabola, 3/4 (1 - z^2): integral of the square 3/5; rms length 1/sqrt(5)
+    z = np.linspace(-1, 1, 2001) * 0.01
+    bunch = ProfileBunch(z, 1 - (z / 0.01) ** 2, top=1e12)
+    assert bunch.length == pytest.approx(0.01 / 5**0.5, rel=1e-5)
+    assert loss_factor(lambda f: 1 + 0 * f, bunch) == pytest.approx(0.6 * C_LIGHT / 0.01, rel=1e-4)
+    with pytest.raises(ValueError, match="top"):
+        loss_factor(lambda f: 1 + 0 * f, ProfileBunch(z, 1 - (z / 0.01) ** 2, top=5e9))
+    for bad in (lambda: ProfileBunch(z, 1 + 0 * z), lambda: ProfileBunch(z**3, 1 - (z / 0.01) ** 2),
+                lambda: ProfileBunch(z, 0 * z), lambda: ProfileBunch(z, 1 - (z / 0.01) ** 2, top=1e15),
+                lambda: GaussianBunch(0)):
+        with pytest.raises(ValueError):
+            bad()
+
+
+def test_a_resonance_too_narrow_is_not_passed_over_in_silence():
+    with pytest.raises(ArithmeticError):
+        loss_factor(lambda f: 1 / (1 + ((f - 5e9) / 10.0) ** 2) + 1e-3 * (f > 5e9), GaussianBunch(SZ),
+                    tolerance=1e-12)
+
+
+def test_heating_balance():
+    ring = Ring([wall("a", 0, 30), missing("gap", 5, 5), wall("b", 30, 90, B / 2),
+                 missing("c", 90, 100)], 100)
+    f0 = C_LIGHT / 100
+    h = wall_heating(ring, GaussianBunch(SZ), 0.5, 50)
+    k = np.array([30, np.nan, 120, np.nan]) * wall_loss_factor(B, SZ, 1 / SIGMA)
+    np.testing.assert_allclose(h.loss_factors, k, rtol=1e-7)
+    np.testing.assert_allclose(h.power, bunch_heating(0.5, 50, f0, k), rtol=1e-7)
+    np.testing.assert_allclose(h.per_metre[[0, 2]] * [30, 60], h.power[[0, 2]])
+    assert h.total == pytest.approx(h.power[0] + h.power[2])
+    # charge and energy: current = sum of charges x f0; k q^2 per bunch and turn; the ring as a whole
+    assert h.charges.sum() * f0 == pytest.approx(0.5)
+    assert h.total == pytest.approx(f0 * np.sum(h.charges**2) * np.nansum(h.loss_factors))
+    assert loss_factor(ring.impedance, GaussianBunch(SZ)) == pytest.approx(np.nansum(h.loss_factors))
+    # the current alone is not enough: half of the bunches, twice the power
+    assert wall_heating(ring, GaussianBunch(SZ), 0.5, 25).total == pytest.approx(2 * h.total)
+    fill = np.r_[1, 3, 0, 0]
+    uneven = wall_heating(ring, GaussianBunch(SZ), 0.5, fill).total
+    assert uneven == pytest.approx(50 * h.total * 10 / 16)
+
+
+def test_fields_of_the_other_bunches():
+    """Equal bunches at a distance T: the sum over p of sqrt(p) exp(-(e p)^2), e = 2 pi sigma_t / T,
+    is its integral Gamma(3/4) / 2 / e^1.5 plus zeta(-1/2) = -0.2078862, up to higher powers of e."""
+    ring = Ring([wall("a", 0, 120)], 120)
+    for bunches in (20, 200):
+        h = wall_heating(ring, GaussianBunch(SZ), 0.1, bunches)
+        e = 2 * math.pi * SZ / (120 / bunches)
+        assert h.neighbours == pytest.approx(-0.2078862 * e**1.5 * 2 / math.gamma(0.75), rel=2e-3)
+
+
+def test_power_outside_the_range():
+    def share(length, sigma):
+        ring = Ring([wall("a", 0, 10, sigma=sigma)], 10)
+        return wall_heating(ring, GaussianBunch(length), 0.1, 4).outside[0]
+
+    assert 0 <= share(SZ, SIGMA) < 1e-6             # 8 GHz, far inside 55 kHz to 133 GHz
+    assert share(1e-4, SIGMA) > 0.5                 # 480 GHz, above
+    assert share(0.5, 1.4e6) > share(SZ, 1.4e6)
+
+
+def test_heating_cuts_table_and_errors(tmp_path):
+    bunch = GaussianBunch(SZ)
+    whole = wall_heating(Ring([wall("a", 0, 90)], 100), bunch, 1, 10)
+    cut = wall_heating(Ring([wall("a", x, x + 10) for x in range(0, 90, 10)], 100), bunch, 1, 10)
+    assert cut.total == pytest.approx(whole.total, rel=1e-12) and cut.lines == pytest.approx(whole.lines)
+    none = wall_heating(Ring([missing("a", 0, 100)], 100), bunch, 1, 10)
+    assert none.total == none.lines == none.neighbours == 0 and np.isnan(none.power).all()
+    assert "sum of the evaluated parts" in none.report()
+    whole.write(tmp_path / "h.csv")
+    row = (tmp_path / "h.csv").read_text().splitlines()[1].split(",")
+    assert float(row[8]) == whole.power[0]
+    for current, fill in ((0, 5), (1, 0), (1, 2.5), (1, [0, 0]), (1, [1, -1]), (math.nan, 5)):
+        with pytest.raises(ValueError):
+            wall_heating(whole.ring, bunch, current, fill)
+
+
+@pytest.mark.parametrize("name, table", [("ring", "ring_impedance"), ("heating", "ring_heating")])
+def test_ring_examples(tmp_path, name, table):
+    out = subprocess.run([sys.executable, ROOT / f"examples/hamon/{name}.py", tmp_path], check=True,
                          capture_output=True, text=True).stdout
     page = (ROOT / "docs/hamon.md").read_text(encoding="utf-8")
     assert out.strip() in page                      # the page shows this output
-    assert (tmp_path / "ring_impedance.csv").exists()
+    assert (tmp_path / f"{table}.csv").exists()
 
 
 def test_example(tmp_path):

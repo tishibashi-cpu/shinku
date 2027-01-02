@@ -16,6 +16,13 @@ How to use them: [Hamon](../hamon.md).
    :members:
 ```
 
+## heating
+
+```{eval-rst}
+.. automodule:: shinku.hamon.heating
+   :members:
+```
+
 ## loss
 
 ```{eval-rst}

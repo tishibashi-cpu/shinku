@@ -103,6 +103,66 @@ steps at 57, 60, 95 m
 
 ## Power lost by the bunches
 
+A bunch of charge $q$ loses the energy $k q^2$ in one passage. The loss factor $k$ [V/C] is the integral of the impedance
+over the spectrum of the bunch:
+
+$$
+k = 2 \int_0^\infty \mathrm{Re}\,Z(f)\, |\tilde\lambda(f)|^2\, df, \qquad
+|\tilde\lambda|^2 = e^{-(\omega\sigma_z/c)^2} \ \text{for a Gaussian bunch}, \qquad P = k\, f_\mathrm{rev} \sum q_i^2
+$$
+
+$P$ is the power if each bunch is alone, that is, if no field is left when the next one comes. So the current does not determine it:
+the same current in half as many bunches gives twice the power.
+
+```python
+import numpy as np
+from shinku.hamon.heating import wall_heating
+from shinku.hamon.loss import GaussianBunch
+
+fill = np.r_[np.ones(160), np.zeros(40)]         # relative charge of each bucket; or a number of equal bunches
+heat = wall_heating(ring, GaussianBunch(6e-3), 0.5, fill)        # ring of sections (above), rms length, current
+heat.power, heat.per_metre                       # W and W/m of each section; nan where it is not evaluated
+print(heat.report())
+```
+
+`python3 examples/hamon/heating.py`, for the invented ring above:
+
+```text
+sum of the evaluated parts: 106.1 W, loss factor 0.1697 V/pC, 212.2 eV per electron and turn
+0.5 A in 160 of 200 buckets, 1.25 to 1.25 nC, rms length 6 mm
+each bunch alone; with the fields of the others -0.51 %
+length: formula 103 m, approximation 10 m, not evaluated 5 m, not listed 2 m; steps not evaluated: 3
+  section               start [m]  power [W]    [W/m]  outside range
+  arc 1                         0      22.57    0.502      1.7e-07 %
+  arc 1 bellows                20       not evaluated
+  straight 1 pipe              45      38.73     3.23        0.016 %
+  straight 1 small pipe        57      8.715     2.91      3.3e-05 %
+  arc 2                        60      17.55    0.502      1.7e-07 %
+  wiggler pipe                 95      14.53     1.45      4.2e-06 %  (approximation)
+  cavities                    105       not evaluated
+  arc 3                       110      4.012    0.502      1.7e-07 %
+
+length [mm]  filled buckets  power [W]
+          6             160      106.1
+          3             160      300.1
+         12             160       37.5
+          6              80      212.2
+```
+
+- **Fields of the other bunches:** `heat.lines` is the power from the sum over the harmonics of the revolution with the real fill
+  (`line_power`). The report gives the difference. It is small for a wall; for narrow resonances it is not, and $k$ alone is not enough.
+- **Outside range:** the share of the power from frequencies where the formula of the wall is off by more than 1 %
+  (`frequency_range`). Where it is not small, as for very short bunches, the number is not to be trusted.
+- The power is what the beam loses, and for the resistance of a wall it stays in this wall. W/m is for the whole
+  circumference: for a local temperature one needs its distribution, which is even only in a round pipe with the beam on its axis.
+  What the warmer wall gives off: [thermal desorption](kiryu.md#thermal-desorption).
+- Steps, gaps, bellows and cavities are not in the sum, and can take much more than the walls.
+- `ProfileBunch(z, density)` takes any shape, e.g. that of [`bunch_shape`](research.md). `loss_factor(impedance, bunch)` takes any function of the
+  frequency that is smooth; it doubles its points until the result no longer changes, and stops with an error if it does not settle.
+  A resonance much narrower than the spectrum can be missed.
+
+Without a ring:
+
 ```python
 from shinku.hamon.loss import bunch_heating, wall_loss_factor
 
@@ -110,14 +170,14 @@ k = wall_loss_factor(0.045, 6e-3)                  # V/C for each metre: radius,
 bunch_heating(1.0, 1000, f_rev, k)                 # W/m at 1 A in 1000 bunches
 ```
 
-`wall_loss_factor` is the integral of the impedance above over the spectrum of a Gaussian bunch. It takes the resistivity
-$1/\sigma$; the default is that of copper. `bunch_heating` is $k I^2 / (N_b f_\mathrm{rev})$ for equal bunches, if no field
-is left when the next bunch comes. It is the power that the beam loses, not where in the chamber it is absorbed. What the
-warmer wall gives off: [thermal desorption](kiryu.md#thermal-desorption).
+`wall_loss_factor` is the integral above in closed form, for a round wall and a Gaussian bunch. It takes the resistivity
+$1/\sigma$; the default is that of copper. `bunch_heating` is $k I^2 / (N_b f_\mathrm{rev})$ for equal bunches.
 
 ## Checks
 
 `tests/test_hamon.py`: `wall_impedance` against the field in the beam pipe and the metal with Bessel functions, with the finite
 wall: inside `frequency_range` the difference stays within the tolerance, for four pipes and three tolerances. The integral over
 a Gaussian bunch gives `wall_loss_factor`, to 10⁻⁶. A uniform ring cut into 1 to 1000 sections at random has the same
-impedance to 10⁻¹², and the sections add up to the whole.
+impedance to 10⁻¹², and the sections add up to the whole. The loss factor and the power with overlapping, unequal bunches
+agree with the energy in a constant resistance calculated in time, to 10⁻⁹. The effect of the other bunches on the loss to a wall agrees with
+its expansion, $\zeta(-\tfrac12)$ against the integral, within 0.2 % of the effect.
