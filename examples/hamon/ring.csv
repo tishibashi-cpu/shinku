@@ -1,0 +1,9 @@
+name,start,end,status,radius,conductivity,thickness,permeability,material,source,note
+arc 1,0,45,formula,0.045,5.8e7,0.006,1,copper,invented,
+arc 1 bellows,20,20,not evaluated,,,,,,invented,RF fingers and the gap behind them
+straight 1 pipe,45,57,formula,0.045,1.4e6,0.003,1,stainless steel,invented,
+straight 1 small pipe,57,60,formula,0.01,3.5e7,0.003,1,aluminium,invented,
+arc 2,60,95,formula,0.045,5.8e7,0.006,1,copper,invented,
+wiggler pipe,95,105,approximation,0.02,3.5e7,0.004,1,aluminium,invented,"flat pipe, taken as round with half its height as the radius"
+cavities,105,110,not evaluated,,,,,,invented,needs a field calculation
+arc 3,110,118,formula,0.045,5.8e7,0.006,1,copper,invented,

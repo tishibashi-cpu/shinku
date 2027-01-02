@@ -7,7 +7,7 @@ myst:
 # Hamon: impedance of the chamber
 
 `shinku.hamon` is about the electromagnetic fields that the bunches leave behind in the chamber: the impedance, and the power that
-the beam loses to it. It is new. So far it has the resistance of a round beam pipe; it needs no SAD and is called
+the beam loses to it. It is new. So far it has the resistance of round beam pipes, also of many in a ring; it needs no SAD and is called
 from Python only. Its functions may still change, and they have been tested against theory, not against measurements.
 
 ## Impedance of the wall
@@ -52,6 +52,55 @@ low, high = frequency_range(0.020, 5.8e7, 2e-3)    # where this holds to 1 %, fo
 python3 examples/hamon/impedance.py out         # the table and the figure
 ```
 
+## A ring of sections
+
+`Ring` adds up the walls of sections with different radii and materials. The sections come from a table:
+
+```python
+from shinku.hamon.sections import Ring, read_sections
+
+ring = Ring(read_sections("ring.csv"), circumference=120)
+ring.impedance(1e9)              # ohm: sum of what is evaluated
+ring.contributions(1e9)          # of each section; nan where it is not evaluated
+ring.coverage()                  # lengths by status, devices and steps without an impedance
+print(ring.report(1e9))
+```
+
+| Column | |
+|---|---|
+| `name` | of the device; its sections have the same name |
+| `start`, `end` | position [m]; equal for a device without length. Cut a section that goes over the origin in two |
+| `status` | `formula`: a round beam pipe. `approximation`: another shape, taken as round. `not evaluated` |
+| `radius`, `conductivity`, `thickness` | inner radius [m], [S/m], wall [m]; not for `not evaluated` |
+| `permeability` | relative to the vacuum, 1 if empty |
+| `material`, `source` | free text, kept in the results |
+| `note` | for `approximation`, how it was done; for `not evaluated`, why. Needed for both |
+
+`python3 examples/hamon/ring.py` does this for an invented ring of 120 m, whose table leaves out 2 m on purpose:
+
+```text
+sum of the evaluated parts at 1 GHz: Z = 6.174 +6.174i ohm
+length: formula 103 m, approximation 10 m, not evaluated 5 m, not listed 2 m, of 120 m
+  straight 1 pipe            2.254 ohm   36.5 %
+  arc 1                      1.313 ohm   21.3 %
+  arc 2                      1.021 ohm   16.5 %
+  wiggler pipe              0.8452 ohm   13.7 %  (approximation)
+  straight 1 small pipe     0.5071 ohm    8.2 %
+  arc 3                     0.2334 ohm    3.8 %
+  arc 1 bellows         not evaluated
+  cavities              not evaluated
+steps of the radius, not evaluated: 3
+steps at 57, 60, 95 m
+```
+
+- **The sum is that of the walls alone.** Steps between sections, gaps, bellows and cavities are not in it. Steps of the radius are found
+  and listed; the others are only known if the table names them, as `not evaluated`.
+- The share of the length that is evaluated does not tell the error: a short gap can count for more than all the walls.
+- Sections that overlap are refused, because their walls would count twice.
+- Nothing is taken as round by itself. Who replaces a flat pipe by a round one writes `approximation` and says how.
+- `report` marks sections for which the frequency is outside `frequency_range`; `outside_range` gives this for many frequencies.
+- `ring.write("out.csv", frequencies)` writes the table with the impedance of each section. `read_sections` reads it again.
+
 ## Power lost by the bunches
 
 ```python
@@ -70,4 +119,5 @@ warmer wall gives off: [thermal desorption](kiryu.md#thermal-desorption).
 
 `tests/test_hamon.py`: `wall_impedance` against the field in the beam pipe and the metal with Bessel functions, with the finite
 wall: inside `frequency_range` the difference stays within the tolerance, for four pipes and three tolerances. The integral over
-a Gaussian bunch gives `wall_loss_factor`, to 10⁻⁶.
+a Gaussian bunch gives `wall_loss_factor`, to 10⁻⁶. A uniform ring cut into 1 to 1000 sections at random has the same
+impedance to 10⁻¹², and the sections add up to the whole.

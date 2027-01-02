@@ -8,6 +8,8 @@ second number.
 - New part `shinku.hamon`, for the impedance of the chamber: `impedance`, the longitudinal impedance of a round resistive wall (`wall_impedance`,
   `surface_impedance`, `skin_depth`) and the frequencies for which it holds (`frequency_range`), and `loss` with `wall_loss_factor` and `bunch_heating`, which can still be
   imported from `shinku.kiryu.thermal`.
+- Hamon: `sections`, the impedance of a ring made of sections with different radii and materials (`Ring`, `read_sections`): the share of
+  each section and device, and what is not evaluated.
 
 ## 0.3.1 (2027-01-02)
 

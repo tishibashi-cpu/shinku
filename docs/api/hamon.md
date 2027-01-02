@@ -9,6 +9,13 @@ How to use them: [Hamon](../hamon.md).
    :members:
 ```
 
+## sections
+
+```{eval-rst}
+.. automodule:: shinku.hamon.sections
+   :members:
+```
+
 ## loss
 
 ```{eval-rst}

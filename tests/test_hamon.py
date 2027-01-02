@@ -12,6 +12,7 @@ import pytest
 from shinku.constants import C_LIGHT
 from shinku.hamon.impedance import frequency_range, skin_depth, surface_impedance, wall_impedance
 from shinku.hamon.loss import wall_loss_factor
+from shinku.hamon.sections import Ring, Section, read_sections
 
 ROOT = Path(__file__).resolve().parents[1]
 MU0 = 4e-7 * math.pi
@@ -113,6 +114,114 @@ def test_hamon_stands_alone():
     from shinku.kiryu import thermal
     assert thermal.wall_loss_factor is loss.wall_loss_factor
     assert thermal.bunch_heating is loss.bunch_heating
+
+
+def wall(name, start, end, radius=B, sigma=SIGMA, status="formula", **more):
+    return Section(name, start, end, status, radius, sigma, 2e-3, **more)
+
+
+def missing(name, start, end):
+    return Section(name, start, end, "not evaluated", note="no drawing")
+
+
+def test_a_uniform_ring_does_not_depend_on_the_cuts():
+    f = np.array([1e7, 1e9, 3e10])
+    want = wall_impedance(f, B, SIGMA) * 100
+    for n in (1, 2, 37, 1000):
+        cuts = np.sort(np.r_[0, np.random.default_rng(n).uniform(0, 100, n - 1), 100])
+        ring = Ring([wall(f"p{i}", a, b) for i, (a, b) in enumerate(zip(cuts, cuts[1:]))], 100)
+        assert ring.impedance(f) == pytest.approx(want, rel=1e-12)
+        c = ring.coverage()
+        assert c.complete and c.formula == pytest.approx(100, rel=1e-12)
+
+
+def test_sum_by_hand_with_two_materials():
+    """20 mm copper at 1 GHz is 0.0656532 ohm/m (above); half the radius doubles it, a quarter of the
+    conductivity doubles it again."""
+    ring = Ring([wall("b", 10, 15, B / 2, SIGMA / 4), wall("a", 0, 10)], 15)
+    assert [s.name for s in ring.sections] == ["a", "b"]
+    parts = ring.contributions(1e9)
+    assert parts == pytest.approx(np.array([10, 20]) * 0.0656532 * (1 + 1j), rel=1e-6)
+    assert ring.impedance(1e9) == pytest.approx(parts.sum())
+    assert ring.coverage().steps == (10, 0)         # also where the ring closes
+    assert ring.contributions(np.ones((3, 4))).shape == (2, 3, 4)
+    assert ring.impedance(np.ones((3, 4))).shape == (3, 4)
+
+
+def test_what_is_not_evaluated_is_named():
+    ring = Ring([wall("pipe", 0, 40), missing("gap", 10, 10), missing("cavity", 40, 45),
+                 missing("pipe", 45, 50), wall("flat", 50, 60, status="approximation",
+                                                note="half the height")], 70)
+    z = ring.contributions(1e9)
+    assert np.isnan(z).tolist() == [not s.evaluated for s in ring.sections]
+    assert ring.impedance(1e9) == pytest.approx(50 * wall_impedance(1e9, B, SIGMA))
+    c = ring.coverage()
+    assert (c.formula, c.approximation, c.not_evaluated, c.not_listed) == (40, 10, 10, 10)
+    assert c.devices == ("gap", "cavity", "pipe") and c.steps == () and not c.complete
+    d = ring.devices(1e9)
+    assert list(d)[:2] == ["pipe", "flat"] and np.isnan(d["gap"]) and np.isnan(d["cavity"])
+    assert sum(x for x in d.values() if not np.isnan(x)) == pytest.approx(ring.impedance(1e9))
+    text = ring.report(1e9)
+    assert "sum of the evaluated parts" in text and "a part is not evaluated" in text
+    assert "(approximation)" in text and "outside the range" not in text
+    assert Ring([wall("pipe", 0, 70)], 70).report(1e9).startswith("ring at 1 GHz")
+    # one gap without length is enough to make the sum incomplete
+    assert not Ring([wall("pipe", 0, 70), missing("gap", 3, 3)], 70).coverage().complete
+
+
+def test_nothing_evaluated_is_no_ring():
+    ring = Ring([missing("a", 0, 5)], 5)
+    assert ring.impedance(1e9) == 0 and not ring.coverage().complete
+    assert "sum of the evaluated parts" in ring.report(1e9)
+
+
+def test_frequencies_outside_the_range_are_marked():
+    ring = Ring([wall("thin", 0, 5, sigma=1.4e6), wall("thick", 5, 10), missing("x", 10, 11)], 11)
+    assert ring.outside_range([1e6, 1e9, 1e12]).tolist() == [[True, False, True], [False, False, True],
+                                                             [False, False, False]]
+    line = [x for x in ring.report(1e6).splitlines() if "outside the range" in x]
+    assert len(line) == 1 and "thin" in line[0]
+
+
+def test_sections_refused():
+    for bad in (lambda: wall("", 0, 1), lambda: wall("a", 2, 1), lambda: wall("a", -1, 1),
+                lambda: wall("a", 0, math.nan), lambda: wall("a", 1, 1),
+                lambda: wall("a", 0, 1, radius=0),
+                lambda: wall("a", 0, 1, sigma=math.inf), lambda: wall("a", 0, 1, status="known"),
+                lambda: wall("a", 0, 1, status="approximation"),            # no note
+                lambda: Section("a", 0, 1, "not evaluated"),
+                lambda: Section("a", 0, 1, "formula", B, SIGMA)):
+        with pytest.raises(ValueError):
+            bad()
+    for sections, length in (([], 10), ([wall("a", 0, 5), wall("b", 4, 8)], 10),
+                             ([wall("a", 0, 11)], 10),
+                             ([wall("a", 0, 5), missing("b", 2, 3)], 10), ([wall("a", 0, 5)], math.nan)):
+        with pytest.raises(ValueError):
+            Ring(sections, length)
+
+
+def test_table_there_and_back(tmp_path):
+    ring = Ring([wall("pipe", 0, 40, material="copper", source="invented"),
+                 missing("gap, 1", 10, 10)], 40)
+    ring.write(tmp_path / "a.csv", [1e8, 1e9])
+    again = Ring(read_sections(tmp_path / "a.csv"), 40)
+    assert again.sections == ring.sections
+    last = (tmp_path / "a.csv").read_text().splitlines()[1].split(",")
+    assert complex(float(last[-2]), float(last[-1])) == ring.impedance(1e9)
+    for text, match in (("name,start,end,status,radus\n", "radus"), ("name,start,end\n", "status"),
+                        ("name,start,end,status\na,0,x,formula\n", "line 2"),
+                        ("name,start,end,status\na,0,1,formula\n", "radius")):
+        (tmp_path / "b.csv").write_text(text)
+        with pytest.raises(ValueError, match=match):
+            read_sections(tmp_path / "b.csv")
+
+
+def test_ring_example(tmp_path):
+    out = subprocess.run([sys.executable, ROOT / "examples/hamon/ring.py", tmp_path], check=True,
+                         capture_output=True, text=True).stdout
+    page = (ROOT / "docs/hamon.md").read_text(encoding="utf-8")
+    assert out.strip() in page                      # the page shows this output
+    assert (tmp_path / "ring_impedance.csv").exists()
 
 
 def test_example(tmp_path):
