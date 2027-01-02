@@ -3,15 +3,53 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, interfaces may change with the
 second number.
 
-## 0.2.3 (not released yet)
+## 0.3.2 (not released yet)
+
+- New part `shinku.hamon`, for the impedance of the chamber: `impedance`, the longitudinal impedance of a round resistive wall (`wall_impedance`,
+  `surface_impedance`, `skin_depth`) and the frequencies for which it holds (`frequency_range`), and `loss` with `wall_loss_factor` and `bunch_heating`, which can still be
+  imported from `shinku.kiryu.thermal`.
+
+## 0.3.1 (2027-01-02)
+
+- Documentation: corrected the DOI of chapter G1 of the VDI Heat Atlas (heat transfer to the cooling water).
+- Kosen: faster rays in many small batches and faster tables of the reflectivity; the table of a `Reflectivity` is kept for
+  the next run. Results do not change.
+- Kiryu: `Line.solve_many` solves for many gas loads at once; `workers` in `patches.exchange` and `factor.run` shares the
+  work among threads, with the same results. The distances in `conductance.duct` are computed in C++.
+- Kagero: `touschek.loss_rate_scan`, loss rates for many acceptances and bunch charges.
+- Experimental, off unless asked for: rays in 3D on a GPU (`shinku.kosen.gpu`, Metal on Apple Silicon, CUDA through
+  CuPy). The GPU proposes the triangle, the CPU computes the hit in double precision, and each hit is compared with the
+  CPU by default. In the tests so far it is not faster for a whole ring. The tests of Metal pass on a MacBook Air (Apple
+  Silicon), where it was about as fast as the CPU or slower. CUDA has not run on an NVIDIA GPU yet. Wheels do not contain
+  the Metal part, which is built with `SHINKU_BUILD_METAL=1`. See `benchmarks/gpu15.md`, `device22.md` and `device27.md`.
+
+## 0.3.0 (2026-12-31)
 
 - `shinku-sadcheck`: `tbende_exit_ramp` is reported as `BUG` and its patch is applied by `--fix` alone; the maintainer of
   SAD has confirmed the bug. SAD builds are checked once more after the update.
 - Documentation: the comparison with the published curves of synrad3d and Synrad+ names the source of the dimensions of
   the pipe and the reason for the differences at the L edge of copper and above 5 keV.
-- New part `shinku.hamon`, for the impedance of the chamber: `impedance`, the longitudinal impedance of a round resistive wall (`wall_impedance`,
-  `surface_impedance`, `skin_depth`) and the frequencies for which it holds (`frequency_range`), and `loss` with `wall_loss_factor` and `bunch_heating`, which can still be
-  imported from `shinku.kiryu.thermal`.
+- `shinku.kiryu.line.Line` has `outgassing`, the thermal outgassing of the wall per area, and `side`, a closed space
+  beside the line behind a conductance, with its own gas and pump (`side_pressures`).
+- Kiryu: walls at different temperatures for chambers (`Model.wall_temperature`, `[wall_temperature]` in the input file), with
+  `density_at` and `gauge_pressure`. Results with one temperature do not change.
+- Kiryu: directions of the molecules that leave a tube or any chamber (`conductance.beam`), and Clausing's formula for round
+  tubes (`tube_intensity`).
+- Kiryu: pressure against time in chambers (`pumpdown.pump_down`, `[pump_down]` in the input file): the gas of the volume, gas
+  loads that fall (`PowerLaw`, `Diffusion`, or any function, given as `law`), the rise with closed pumps, also going on from an earlier result.
+- Kiryu: water that sticks to the wall and is freed again (`Model.adsorption`, `gas.Adsorption`) and bakeouts (`gas.bake`, `temperature` of
+  `pump_down`; `[[adsorption]]` and `bake` in the input file). `Diffusion` follows the temperature of the wall.
+- Kiryu, chambers of several parts (`Chamber`): walls of two parts that lie on each other in the same plane count once.
+  Before, both counted, so that gas loads and pumps there came out too large. Neither does an obstacle that stands on a wall
+  meet gas from below any more. Chambers without such walls give the same results as before.
+- `conductance`, `speed_at` and `beam`: a part of an opening or a pump that is hidden by another part no longer counts.
+- `reflect_light` has an energy limit, `e_min`: reflected photons below it are not followed (`[light] reflect_above` in the
+  input file of `shinku run`). Without it, results do not change.
+- Eight textbook examples in `examples/chamber/` (docs/textbook.md): `orifice.py`, why the plate is thin around the hole;
+  `series.py`, conductances in series and a bend; `test_dome.py`, where to put the gauge when a pumping speed is measured;
+  `cavity.py`, how holes raise the pumping of a surface; `beaming.py`, the beam from a tube; `transpiration.py`, vessels at
+  different temperatures; `pump_down.py`, what limits the pressure when;
+  `bakeout.py`, what heating does to water and hydrogen.
 
 ## 0.2.2 (2026-12-31)
 

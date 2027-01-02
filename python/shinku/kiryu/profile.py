@@ -85,6 +85,7 @@ class Profile:
     points: np.ndarray = None       # (n, 3) in the frame of the scene [m]
     orbit: np.ndarray = None        # (n, 2) x, y of the beam [m]
     extra: dict = field(default_factory=dict)   # further columns for the file
+    counted: dict = None            # gas -> density [1/m^3] where the walls differ in temperature
 
     @property
     def total(self):
@@ -94,6 +95,8 @@ class Profile:
     @property
     def density(self) -> dict:
         """gas -> molecules per volume [1/m^3]."""
+        if self.counted is not None:
+            return self.counted
         return {g: p / (K_BOLTZMANN * self.temperature) for g, p in self.pressure.items()}
 
     def equivalent(self, factors) -> np.ndarray:
@@ -155,7 +158,10 @@ def pressure_on(patches, solutions, points, s=None, n_rays=4096) -> Profile:
     t = {q.temperature for q in solutions.values()}
     if len(t) != 1:
         raise ValueError("the solutions must have one temperature")
-    return Profile(s, {g: q.pressure_at(v) for g, q in solutions.items()}, t.pop(), points)
+    r = Profile(s, {g: q.pressure_at(v) for g, q in solutions.items()}, t.pop(), points)
+    if any(q.wall is not None for q in solutions.values()):
+        r.counted = {g: q.density_at(v) for g, q in solutions.items()}
+    return r
 
 
 def beam_pressure(table, patches, solutions, s, orbit=True, n_rays=4096) -> Profile:

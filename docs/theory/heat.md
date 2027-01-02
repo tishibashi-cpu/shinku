@@ -99,4 +99,4 @@ photons of many tens of keV go some way into the metal, which lowers the peak.
 - H. S. Carslaw and J. C. Jaeger, *Conduction of Heat in Solids*, 2nd ed. (Clarendon Press, Oxford, 1959),
   paperback 1986, ISBN 978-0-19-853368-9.
 - V. Gnielinski, *Heat Transfer in Pipe Flow*, chapter G1 of the VDI Heat Atlas (Springer, 2010),
-  [doi:10.1007/978-3-540-77877-6_23](https://doi.org/10.1007/978-3-540-77877-6_23): equations 26, 27, 29 and 30.
+  [doi:10.1007/978-3-540-77877-6_34](https://doi.org/10.1007/978-3-540-77877-6_34): equations 26, 27, 29 and 30.

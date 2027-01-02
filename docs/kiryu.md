@@ -61,7 +61,9 @@ gap between the last place and the first. Cross sections and lifetimes are not c
 
 Long rings: the line in one dimension (`shinku.kiryu.line.Line`, `ring=True` for a closed one)
 takes photons, pumps and conductances per cell and solves a ring in milliseconds; put its
-pressures into a `Profile(s, {gas: p})` for the same tables and averages.
+pressures into a `Profile(s, {gas: p})` for the same tables and averages. Its gas can be photon-stimulated (`gas`,
+`source`), thermal (`outgassing`) or come from spaces beside the beam channel (`side`):
+[Thermal desorption](#thermal-desorption).
 
 ## Method
 
@@ -165,6 +167,22 @@ f = fit_current(current, pressure, bunches, group=week)    # measured pressures
 f.photon, f.thermal, f.share(1.0, 1000)
 ```
 
+In one dimension (`Line`), with the inner circumference of the duct and closed spaces beside it:
+
+```python
+from shinku.kiryu.line import Line
+
+line = Line(edges, duct, ring=True).pump(0.1, (0, 3000))   # one gas
+line.outgassing(1e-9, 0.7)                                 # Pa m^3/(s m^2), circumference [m]
+line.side("jaw", 120.0, conductance=5e-3, gas=1e-8)        # m^3/s, Pa m^3/s
+p = line.solve()
+line.side_pressures(p)                                     # {"jaw": Pa}
+```
+
+- A side space without a pump gives all of its gas to the line, whatever the conductance; the
+  conductance sets the pressure in the space itself, $p + q/C$. Without gas of its own it has the pressure of the line.
+- The gas load of a warmer wall is `Outgassing(...)(temperature)` in both dimensions. A rise of
+  the pressure with the beam contains only what the beam adds to the outgassing.
 - `Outgassing` is first-order desorption from a wall whose coverage does not change:
   $\exp[-\frac{E}{R} (\frac1T - \frac1{T_0})]$. The gas load at the reference temperature and $E$ must be known.
   Temperatures come from `shinku.kosen.heat`, from thermocouples or from an estimate.

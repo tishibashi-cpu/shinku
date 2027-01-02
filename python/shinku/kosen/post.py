@@ -266,12 +266,17 @@ def deposits(light, scene: Scene, sources: Sources = None, table: ElementTable =
     "reflected" (absorbed after at least one reflection), "arriving" (what
     arrives at the wall, before absorption, counted again at every hit).
     e_min: only the power and the number of photons above this energy [eV]
-    (docs/photons.md). sources, table:
+    (docs/photons.md). When ``reflect_light`` followed only photons above its
+    own e_min, the photons are counted from there unless a higher energy is
+    given; the power then lacks only the reflected light below it. sources, table:
     those of the light, needed for ``by_element`` and similar, and for hits on
     parts of the scene without wall coordinates (plates, CAD), which are then
     placed by their distance to the reference orbit."""
     if kind not in KINDS:
         raise ValueError(f"kind must be one of {', '.join(KINDS)}, not {kind!r}")
+    limit = _limit(light, kind)
+    if 0 < e_min < limit:
+        _refuse(limit)
     parts = _parts(light, kind)
     cols = []
     for q in parts:
@@ -296,6 +301,9 @@ def deposits(light, scene: Scene, sources: Sources = None, table: ElementTable =
     elif power[lost].sum() > 0:
         warnings.warn(f"{power[lost].sum():.4g} W on parts without wall coordinates have no s; "
                       "give the table to place them", stacklevel=2)
+    if limit > e_min:       # e_min = 0: all the power, but the photons from one energy on
+        photons = np.concatenate([_above(light, q, kind, limit)[1] for q in parts])
+        e_min = limit
     n_mc = max([p.n_photons for p in parts])
     return Deposits(*sxy.T, power, photons, order, source, hist, point, tag, n_mc,
                     sources, table, obj, tri, e_min)
@@ -310,6 +318,16 @@ def _parts(light, kind):
     if kind == "reflected":
         raise ValueError("this is direct light only; use the result of reflect_light")
     return [light]
+
+
+def _limit(light, kind) -> float:
+    """Energy above which this kind of light was computed [eV]."""
+    return 0.0 if kind in ("direct", "first") else getattr(light, "e_min", 0.0)
+
+
+def _refuse(limit):
+    raise ValueError(f"the reflected light was followed only above {limit:g} eV (e_min of "
+                     "reflect_light); choose this energy or a higher one")
 
 
 def _above(light, q, kind, e_min):
@@ -454,8 +472,12 @@ def energy_spectrum(light, kind="absorbed", edges=None, where=None, where_later=
     orbit plane and the critical energy). The light absorbed at the first
     hits is the direct minus the reflected light; the latter is a Monte Carlo
     sample, so that this difference can fluctuate around zero in bins where
-    nearly everything is reflected. Energies outside the bins are left out."""
-    edges = energy_edges() if edges is None else np.asarray(edges, dtype=float)
+    nearly everything is reflected. Energies outside the bins are left out.
+    With an e_min in ``reflect_light`` the bins begin there or above."""
+    limit = 0.0 if kind == "direct" else getattr(light, "e_min", 0.0)
+    edges = energy_edges(max(1.0, limit)) if edges is None else np.asarray(edges, dtype=float)
+    if edges[0] < limit * (1 - 1e-12):
+        _refuse(limit)
     if isinstance(light, Hits):
         if kind in ("reflected", "leaving", "first"):
             raise ValueError("this is direct light only; use the result of reflect_light")

@@ -43,6 +43,7 @@ def test_defaults_and_round_trip(data, tmp_path):
     (lambda d: d.pop("dose"), "dose"),
     (lambda d: d["pressure"].update(model="2d"), "3d"),
     (lambda d: d["light"].update(photons="many"), "photons"),
+    (lambda d: d["light"].update(reflect_above=20.0), "reflect_above"),
     (lambda d: d["desorption"][0].update(yields="cheese"), "copper"),
     (lambda d: d.pop("pressure"), "need"),
 ])
@@ -72,6 +73,9 @@ def test_saved_light_belongs_to_the_triangles(data):
     v, f, tag = a.parts[a.objects[0][1]]
     a.parts[a.objects[0][1]] = (v, f[::-1], tag)
     assert key != R._key(data, ["", ""], a)
+    d = copy.deepcopy(data)
+    d["light"]["reflect_above"] = 5.0
+    assert R._key(data, ["", ""], a) != R._key(d, ["", ""], a)
 
 
 def test_check_reads_the_files(data, tmp_path):

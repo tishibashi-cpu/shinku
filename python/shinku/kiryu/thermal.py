@@ -12,8 +12,7 @@ import numpy as np
 
 from ..constants import MU0  # noqa: F401, was defined here
 from ..hamon.loss import bunch_heating, wall_loss_factor  # noqa: F401, were defined here
-
-R_GAS = 8.314462618         # [J/(mol K)]
+from .gas import R_GAS
 
 
 @dataclass(frozen=True)

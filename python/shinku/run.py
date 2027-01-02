@@ -226,7 +226,8 @@ def _light(r, d, folder, lit, say):
     if li["reflection"]:
         surfaces = _surfaces(d, folder)
         say("reflected light")
-        light = reflect_light(hits, r.scene, surfaces, li["photons"], li["seed"])
+        light = reflect_light(hits, r.scene, surfaces, li["photons"], li["seed"],
+                              e_min=li["reflect_above"])
 
     def get(kind):
         q = deposits(light, r.scene, r.sources, r.table, kind)
@@ -341,6 +342,8 @@ def _key(d, texts, scene, table=None, sources=None):
     the numbers from SAD: another build can give others for the same lattice."""
     used = {k: d[k] for k in ("lattice", "beam", "wall", "light", "surface", "parts")}
     used["beam"] = {k: v for k, v in used["beam"].items() if k != "bunches"}
+    if not used["light"]["reflect_above"]:       # the light of an earlier version can still be used
+        used["light"] = {k: v for k, v in used["light"].items() if k != "reflect_above"}
     names = {q.get("part") for q in d["surface"]}
     used["parts"] = {k: v for k, v in used["parts"].items() if k in names}
     out = hashlib.sha256(json.dumps([LIGHT_FORMAT, used, texts], sort_keys=True).encode())
@@ -845,6 +848,9 @@ def _lit(data, folder, out, say, known=None) -> Run:
             (Path(out) / "light").mkdir(parents=True, exist_ok=True)
             _save_light(Path(out) / "light" / "light.npz", key, light, r.made)
     r.light, r.direct, r.arriving = light
+    if d["light"]["reflection"] and d["light"]["reflect_above"]:
+        r.notes.append(f"reflected photons below {d['light']['reflect_above']:g} eV were not "
+                       "followed; the power lacks them")
     r.key = key
     r.files = {d["lattice"]["file"]: text, d["wall"]["file"]: wall_text}
     return r

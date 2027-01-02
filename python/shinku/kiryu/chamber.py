@@ -3,8 +3,10 @@ and meshes from CAD, put together into one closed volume.
 
 Every part is a hollow body: a cross-section swept along a straight line or an arc.
 Parts that overlap form one volume (walls inside another part vanish), so a branch is a
-pipe that starts inside the main one. ``after`` joins a part to the end of an earlier
-one, with a step where the sections differ. ``solid=True`` makes an obstacle instead.
+pipe that starts inside the main one. Where walls of two parts lie on each other in the same
+plane, they count once: the one with a tag of its own, or that of the part added first.
+``after`` joins a part to the end of an earlier one, with a step where the sections differ.
+``solid=True`` makes an obstacle instead.
 
 Coordinates in metres, in one global frame. Surfaces carry tags: the name of the part for
 its side wall, and names of your choice for its ends. Pumps, gas sources and openings
@@ -373,30 +375,112 @@ class Chamber:
                 raise ValueError(f"mark {tag!r}: no surface in its region")
         if len(self.bodies) > 1:
             body = [self.bodies.get(n) for n in names]
-            hollow = [k for k, b in enumerate(body) if b is not None and not b.solid]
-            solids = [k for k, b in enumerate(body) if b is not None and b.solid]
-
-            def hidden(scene, obj, prim, u, v):
-                p = np.empty((len(obj), 3))
-                for o in np.unique(obj):
-                    m = obj == o
-                    c = scene.parts[scene.objects[o][1]]
-                    c = c[0][c[1][prim[m]]]
-                    p[m] = ((1 - u[m] - v[m])[:, None] * c[:, 0] + u[m, None] * c[:, 1]
-                            + v[m, None] * c[:, 2])
-                bad, inside = np.zeros(len(obj), dtype=bool), np.zeros(len(obj), dtype=bool)
-                wall = np.isin(obj, hollow)
-                for k in hollow:
-                    deep = body[k].depth(p)
-                    bad |= wall & (obj != k) & (deep > MARGIN)
-                    inside |= deep > -MARGIN
-                bad |= ~wall & ~inside
-                for k in solids:
-                    bad |= (obj != k) & (body[k].depth(p) > MARGIN)
-                return bad
-
-            sc.add_union(hollow + solids, hidden)
+            test = _Together(sc, body)
+            sc.add_union(test.hollow + test.solids, test)
         return sc
+
+
+class _Together:
+    """What is left of the walls of parts that form one volume. Called with hits (or points on
+    the triangles) it tells which are no wall: those inside another part or an obstacle, those
+    where an obstacle stands on a wall, and all but one of the walls that lie on each other in
+    the same plane and face the same way. Of these, a surface with a tag of its own (an end or a
+    mark) stays, otherwise that of the part added first."""
+
+    def __init__(self, scene, bodies):
+        self.bodies = bodies
+        self.hollow = [k for k, b in enumerate(bodies) if b is not None and not b.solid]
+        self.solids = [k for k, b in enumerate(bodies) if b is not None and b.solid]
+        self._own = [scene.tags.get(b.name, -1) if b is not None else -1 for b in bodies]
+        self._single = {}
+
+    def __call__(self, scene, obj, prim, u, v):
+        bad, (rows, *_) = self.look(scene, obj, prim, u, v)
+        bad[rows] = True
+        return bad
+
+    def look(self, scene, obj, prim, u, v):
+        """(no wall, (rows, object, triangle, u, v)): the second for hits on a wall that lies on
+        another one, with the place on the one that stays."""
+        c = np.empty((len(obj), 3, 3))
+        for o in np.unique(obj):
+            m = obj == o
+            q = scene.parts[scene.objects[o][1]]
+            c[m] = q[0][q[1][prim[m]]]
+        p = (1 - u - v)[:, None] * c[:, 0] + u[:, None] * c[:, 1] + v[:, None] * c[:, 2]
+        bad, inside, deep_in = (np.zeros(len(obj), dtype=bool) for _ in range(3))
+        touch = np.zeros(len(obj), dtype=bool)          # on the surface of another part
+        on_solid = np.zeros(len(obj), dtype=bool)
+        wall = np.isin(obj, self.hollow)
+        for k in self.hollow:
+            deep = self.bodies[k].depth(p)
+            bad |= wall & (obj != k) & (deep > MARGIN)
+            inside |= deep > -MARGIN
+            deep_in |= deep > MARGIN
+            touch |= (obj != k) & (np.abs(deep) <= MARGIN)
+        bad |= ~wall & ~inside
+        for k in self.solids:
+            deep = self.bodies[k].depth(p)
+            bad |= (obj != k) & (deep > MARGIN)
+            on_solid |= (obj != k) & (np.abs(deep) <= MARGIN)
+        touch |= on_solid
+        i = np.nonzero(touch & ~bad)[0]
+        none = np.zeros(0, dtype=np.int64)
+        if len(i) == 0:
+            return bad, (none, none, none, np.zeros(0), np.zeros(0))
+        n = np.cross(c[i, 1] - c[i, 0], c[i, 2] - c[i, 0])          # towards the gas
+        n /= np.maximum(np.linalg.norm(n, axis=1), 1e-300)[:, None]
+        # an obstacle that stands on a wall or on another obstacle: no gas between them
+        q = np.nonzero(on_solid[i] | (~wall[i] & ~deep_in[i]))[0]
+        if len(q):
+            front = p[i[q]] + 10 * MARGIN * n[q]
+            shut = ~wall[i[q]]
+            for k in self.hollow:
+                shut &= self.bodies[k].depth(front) <= -MARGIN
+            for k in self.solids:
+                shut |= (obj[i[q]] != k) & (self.bodies[k].depth(front) > 0)
+            bad[i[q[shut]]] = True
+            keep = ~bad[i]
+            i, n = i[keep], n[keep]
+        return bad, self._first(scene, obj, prim, u, v, p, n, i)
+
+    def _first(self, scene, obj, prim, u, v, p, n, i):
+        """The wall that stays, for the points i that may lie on several."""
+        def rank(k, tri):       # smaller: stays
+            tag = scene.parts[scene.objects[k][1]][2][tri]
+            return np.where(tag == self._own[k], len(self.bodies), 0) + k
+
+        best = np.empty(len(i), dtype=np.int64)
+        for o in np.unique(obj[i]):
+            m = obj[i] == o
+            best[m] = rank(o, prim[i[m]])
+        new = [obj[i].copy(), prim[i].copy(), u[i].copy(), v[i].copy()]
+        moved = np.zeros(len(i), dtype=bool)
+        for k in self.hollow + self.solids:
+            m = np.nonzero(obj[i] != k)[0]
+            if len(m) == 0:
+                continue
+            h = self._alone(scene, k).trace(p[i[m]] + 10 * MARGIN * n[m], -n[m])
+            on = np.abs(h.t - 10 * MARGIN) <= 2 * MARGIN
+            m, h = m[on], type(h)(*(x[on] for x in h))
+            v0, f, _ = scene.parts[scene.objects[k][1]]
+            c = v0[f[h.prim]]
+            a = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0])
+            along = np.einsum("ij,ij->i", a, n[m]) / np.maximum(np.linalg.norm(a, axis=1), 1e-300)
+            r = rank(k, h.prim)
+            on = (along > 1 - 1e-6) & (r < best[m])
+            m = m[on]
+            best[m], moved[m] = r[on], True
+            for x, y in zip(new, (np.full(len(m), k), h.prim[on], h.u[on], h.v[on])):
+                x[m] = y
+        return i[moved], *(x[moved] for x in new)
+
+    def _alone(self, scene, k):
+        if k not in self._single:
+            v, f, _ = scene.parts[scene.objects[k][1]]
+            self._single[k] = Scene()
+            self._single[k].add_mesh(v, f, "")
+        return self._single[k]
 
 
 def refine(v, f, t, size):

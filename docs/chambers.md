@@ -8,7 +8,7 @@ myst:
 
 Kiryu also works without an accelerator: describe a chamber from simple parts or an STL
 file, say where gas enters and where it is pumped, and get the pressure everywhere on the
-wall and inside, in free molecular flow and steady state.
+wall and inside, in free molecular flow, in the steady state or against time.
 
 ```bash
 pip install "shinku-sim[plot]"
@@ -35,16 +35,22 @@ Unknown entries are errors.
 | - stl | `file`, `scale` to metres (default: `length_unit`). Closed surface, normals outwards |
 | `[[mark]]` | `tag`, `center`, `size` (a radius or three sides), `of`: gives part of a surface its own tag |
 | `[[pump]]` | `tag`, or `center` and `radius`; `speed = {N2 = 300}` or `sticking = {N2 = 0.01}`; `name` |
-| `[[gas]]` | `tag`, or `center` and `radius`; `rate` [Pa m^3/(s m^2)] or `total` [Pa m^3/s] by gas; `name`; for a warm surface `energy` [kJ/mol] of desorption, `temperature` [K] and `reference` [K] of the rate (default: that of the model) |
+| `[[gas]]` | `tag`, or `center` and `radius`; `rate` [Pa m^3/(s m^2)] or `total` [Pa m^3/s] by gas; `name`; for a warm surface `energy` [kJ/mol] of desorption, `temperature` [K] and `reference` [K] of the rate (default: that of the model); `decay` for `[pump_down]`, see below |
+| `[[adsorption]]` | `tag`, `gas` (H2O), `coverage` at the start (1), `energy = [65, 125]` [kJ/mol], `density` [1/m²], `sticking`: molecules that stick and are freed again, with `[pump_down]` |
+| `[pump_down]` | `until` [s], `from` [s], `per_decade` (10), `start = {N2 = 0.01}` [Pa], `off = ["name of a pump"]`, `bake = {temperature = 423, start = 36000, duration = 86400, ramp = 7200, tags = ["main"]}` [K, s]: pressure against time instead of the steady state |
 | `[[line]]` | `name`, `from`, `to`, `n`: pressure along a straight line |
 | `[[curve]]` | `name`, `points = [[x, y, z], ...]` or `file` (x, y, z in columns), `n` or `step`, `smooth`: pressure along straight pieces from point to point, or (`smooth = true`) a smooth curve through them |
+| `[wall_temperature]` | `tag = K` for every surface that is colder or warmer than `temperature` in `[model]`, for example `shield = 77` |
 | `[[conductance]]` | `from`, `to` (tags), `gases`, `n` molecules |
 | `[[speed]]` | `at` (tag of an opening), `gases`, `n`: speed of all pumps seen from there |
 
 A shape is a diameter, or `{rectangle = [w, h]}`, `{ellipse = [w, h]}`, `{racetrack = [w, h]}`,
 `{polygon = [[x, y], ...]}` (seen from the origin). Parts that overlap become one volume: start
-a branch inside the pipe it leaves. Every surface carries the name of its part as tag, end
-faces the names given in `ends`.
+a branch inside the pipe it leaves. Where walls of two parts lie on each other in the same plane, for example the ends of
+two boxes of the same length, they count once, with the tag of an end or a mark if one has it, otherwise as a
+wall of the part named first. An obstacle may stand on a wall; there is no gas below it.
+
+Every surface carries the name of its part as tag, end faces the names given in `ends`.
 
 ## Units
 
@@ -93,6 +99,71 @@ from 0 to 1 that returns a point; it may be closed. `on_curve` also takes any po
 Figures (`shinku.kiryu.plots`): `plot_pressure`, `plot_wall` (3D), `plot_balance`,
 `plot_speeds`, and `plot_wall_map` for long chambers.
 
+## Walls at different temperatures
+
+`m.wall_temperature({"shield": 77, "bore": 4.5})` gives surfaces, by their tags, a temperature of their own. Molecules leave a surface
+with its temperature. The balance counts molecules and stays the same; pressures and densities follow from the temperatures:
+
+- `r.wall()` is the pressure of a gas at the temperature of each cell, `r.at` and `r.on_curve` add up what comes from all
+  directions. `r.density_at(points)` and `r.on_curve(c).density` give molecules per volume, which is what scatters a beam.
+- `r["H2"].gauge_pressure(293.15)` is the reading of a gauge at that temperature joined to the wall by a small opening, for every cell.
+- Speeds of pumps and gas loads in Pa m³/s refer to the `temperature` of the model, whatever the surface. How much a cold
+  surface pumps is not calculated: give its `sticking`.
+
+## Pumping down, and other changes in time
+
+`pump_down` follows the pressure in time: the gas of the volume, gas loads that fall, the rise with closed pumps.
+
+```python
+from shinku.kiryu.gas import Diffusion, PowerLaw
+from shinku.kiryu.pumpdown import pump_down
+
+m.outgassing({"main": {"H2O": 5e-6}}, name="water", law=PowerLaw(1.0))       # rate one hour after the start
+m.outgassing({"main": {"H2": 1e-7}}, name="hydrogen", law=Diffusion(1e-3, 5e-16))
+h = pump_down(m, np.geomspace(0.01, 1e6, 100), start={"N2": 0.01})           # times [s], first pressure [Pa]
+h.mean()["total"], h.at((0, 0, 0.2))["H2O"]     # [Pa] for every time: on the wall, at points inside
+h.state(3600).report()                          # everything at one time, as from m.solve()
+rise = pump_down(m, 1e6 + np.array([1, 10, 100]), start=h, off="turbo")      # goes on from there, pump closed
+```
+
+- **Laws** are factors on the rate against the time. `PowerLaw(power)` is $(t/1\,\mathrm{h})^{-\text{power}}$, with a power near 1 usual for
+  water from metal that was not baked. `Diffusion(thickness, diffusivity)` is gas dissolved in the wall, such as hydrogen in steel: first
+  $t^{-1/2}$, then exponential. `at` changes the time of the given rate. Before `hold` (60 s) both stay constant. Any function
+  of the time [s] will do. Without a law the load is constant.
+- In the input file: `decay = {power = 1}` or `decay = {thickness = 1, diffusivity = 5e-16}` in `[[gas]]` (thickness in the length unit of the file,
+  diffusivity in m²/s), with `at` and `hold` [s]. The folder then has `history.csv` and a figure; the other results are those of
+  the last time.
+- **What is calculated:** the balance of every cell with the gas that is on its way between the walls, so that long tubes take the time
+  they need to empty. Changes within a single flight across the chamber (milliseconds) are not resolved.
+- **Going on from an earlier result:** `start=h` takes the last state of `h`, with what is then on the wall, and keeps its clock: the
+  new times are later than the last one of `h`. The pumps may be closed or open in between.
+- **What is not:** the first part of a real pump-down, above about 1e-3 Pa, is not molecular.
+
+### Water on the wall, and baking it out
+
+Instead of giving the load of water as a law, let it stick to the wall and come off again:
+
+```python
+from shinku.kiryu.gas import Adsorption, Diffusion, bake
+
+heat = bake(423.15, start=36000, duration=86400)            # 150 °C for a day, from 10 h on, ramps of 2 h
+m.adsorption("main", {"H2O": Adsorption()})                 # full at the start
+steel = dict(thickness=1e-3, diffusivity=1.4e-16, energy=48.2e3, age=3.2e7)
+m.outgassing({"main": {"H2": 7e-9}}, law=Diffusion(**steel, temperature=heat))
+h = pump_down(m, np.geomspace(60, 1e6, 100), temperature=heat)     # or temperature={"main": heat}
+h.on_wall("H2O")                                            # molecules per m² for every time
+```
+
+- **Model:** places for the molecules with binding energies spread evenly from 65 to 125 kJ/mol. Molecules that hit a free place stick with the
+  probability `sticking`, and those bound with the energy $E$ leave at the rate $\nu\,e^{-E/RT}$ with $\nu$ = 10¹³ /s. In equilibrium this is the isotherm
+  of Temkin, which P. A. Redhead used for the pump-down of water (J. Vac. Sci. Technol. A 13, 467 (1995)). The load falls as $1/t$ by itself, and
+  molecules go from a warm part to a cold one.
+- **Numbers:** the default density gives the 3e-7 Pa m³/(s m²) that P. Chiggiato ([arXiv:2006.07124](https://arxiv.org/abs/2006.07124)) lists for
+  stainless steel after 10 h at room temperature. While the load falls as $1/t$ it is proportional to `density` over the width of the energy range and depends little on `sticking`, which
+  is assumed. Other surfaces need their own measurement.
+- **Hydrogen** in the metal is `Diffusion` with an activation `energy`; the bakeout is given to the law as well. In the input file `decay` with `energy` [kJ/mol]
+  and `age` [s] takes the temperature from `bake`.
+
 ## Conductance and effective speed
 
 `shinku.kiryu.conductance`:
@@ -102,6 +173,8 @@ Figures (`shinku.kiryu.plots`): `plot_pressure`, `plot_wall` (3D), `plot_balance
 | `aperture`, `tube` | formulas: thin opening; round tube of any length (Berman 1965) |
 | `duct(shape)` | conductance times length of a long duct of any section |
 | `conductance(chamber, inlet, outlet)` | any chamber between two of its surfaces, by following molecules |
+| `beam(chamber, inlet, outlet)` | directions of the molecules that leave: `intensity()` by angle, `share(angle)` |
+| `tube_intensity(angle, length, diameter)` | the same behind a round tube, by formula (Clausing 1930) |
 | `speed_at(chamber, opening, pumps, speeds)` | speed of the pumps as seen from an opening |
 | `series`, `effective_speed` | $1/S = 1/S_0 + 1/C_1 + \dots$, an estimate |
 
@@ -116,6 +189,8 @@ exceed 1. Catalogue speeds are measured in a test dome and include its geometry,
 strong pump results carry the uncertainty of what the catalogue speed means.
 
 `shinku.kiryu.line.Line` solves long lines in one dimension from `duct`, in milliseconds.
+
+Examples from the textbook, from the orifice to pumping a vessel down, are in [textbook.md](textbook.md).
 
 ## Accuracy
 
@@ -134,9 +209,16 @@ strong pump results carry the uncertainty of what the catalogue speed means.
   against 0.599 +- 0.001, pressure at five points within 0.4%, with cells of a quarter of the
   radius of the pipe.
 - Without a pump the pressure is the same everywhere, also around an obstacle.
+- Two vessels at 293 K and 77 K without flow between them: pressures in the ratio of the square roots of the temperatures.
+- Directions behind tubes of 0.5 to 10 diameters against the formula of Clausing.
+- Pumping down: a tube of 10 diameters, closed at one end, against 150,000 molecules followed in time by a separate program: gas left after 2 to
+  24 ms (64% to 2%) within 1% of the gas left at the start, and at the end within the statistics (2%), with cells of a quarter of the radius. With
+  closed pumps the pressure rises as gas load over volume within 0.5%.
+- Water on the wall: a vessel with a slow pump, with and without a bakeout, against the equations of an even gas solved by a separate program: within 0.2%
+  over seven decades of time, and within 1% during the bakeout until the water is gone.
 
 ## Limits
 
 Free molecular flow (mean free path much longer than the chamber: below about 1e-3 Pa for
-0.1 m to 1 m), steady state, diffuse re-emission, one temperature. No thin walls without
+0.1 m to 1 m), diffuse re-emission. No thin walls without
 thickness, no perforated plates inside a chamber (use a port).

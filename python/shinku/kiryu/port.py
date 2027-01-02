@@ -219,7 +219,7 @@ class Port:
     tag, relative to the gas arriving there. Gases that are not named are not pumped."""
 
     def __init__(self, scene: Scene, pumps=None, speeds=None, opening=OPENING):
-        self.scene, self.opening = scene, opening
+        self.scene, self.opening, self._seen = scene, opening, {}
         self.pumps, self.speeds = dict(pumps or {}), dict(speeds or {})
         for name in [opening, *self.pumps, *self.speeds]:
             if name not in scene.tags:
@@ -228,11 +228,39 @@ class Port:
             raise ValueError("give either sticking or speed for a surface")
 
     def area(self, tag, faces=1) -> float:
-        """Area of the surfaces with a tag [m^2]."""
+        """Area of the surfaces with a tag [m^2]. What is hidden inside or below another part of a
+        ``Chamber`` does not count (by random points, to about 0.3 %)."""
         k, out = self.scene.tags[tag], 0.0
         for i, ob in enumerate(self.scene.objects):
             out += self.scene.areas(i)[self.scene.parts[ob[1]][2] == k].sum()
-        return faces * float(out)
+        if self.scene.unions and tag not in self._seen:
+            ob, tri, c, size = self._surface(tag)
+            m, rng = 2**17, np.random.default_rng(0)
+            j = np.searchsorted(np.cumsum(size) / size.sum(), (np.arange(m) + rng.random(m)) / m)
+            j = np.minimum(j, len(c) - 1)
+            a, b = rng.random((2, m))
+            a, b = np.where(a + b > 1, 1 - a, a), np.where(a + b > 1, 1 - b, b)
+            self._seen[tag] = float(np.mean(self._free(ob[j], tri[j], a, b)))
+        return faces * float(out) * self._seen.get(tag, 1.0)
+
+    def _surface(self, tag):
+        """Triangles with a tag: object, number, corners, twice the area."""
+        sc, rows = self.scene, []
+        for i, ob in enumerate(sc.objects):
+            v, f, t = sc.parts[ob[1]]
+            j = np.nonzero(t == sc.tags[tag])[0]
+            rows.append((np.full(len(j), i), j, (ob[2] + v @ ob[3])[f[j]]))
+        o, j, c = (np.concatenate(q) for q in zip(*rows))
+        return o, j, c, np.linalg.norm(np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]), axis=1)
+
+    def _free(self, obj, tri, u, v):
+        """Points on triangles that are really wall: not hidden by another part."""
+        ok = np.ones(len(obj), dtype=bool)
+        for objs, test in self.scene.unions:
+            m = np.nonzero(np.isin(obj, objs))[0]
+            if len(m):
+                ok[m] &= ~test(self.scene, obj[m], tri[m], u[m], v[m])
+        return ok
 
     def sticking(self, gas, temperature=293.15) -> dict:
         """{tag: part of the arriving molecules that stays} for a gas."""
@@ -249,6 +277,12 @@ class Port:
     def speed(self, gases=("H2", "CO", "CO2", "CH4"), n=200_000, temperature=293.15,
               seed=1) -> PortSpeed:
         """Effective speeds. n: number of molecules."""
+        return self._follow(gases, n, temperature, seed)[0]
+
+    def _follow(self, gases, n, temperature, seed, catch=None):
+        """``PortSpeed``, and where and in what direction molecules arrived at the surface with the
+        tag ``catch``: position, direction, cosine of the angle to its normal, and the weight per
+        molecule that entered (of the first gas)."""
         gases = [gases] if isinstance(gases, str) else list(gases)
         sc, rng = self.scene, np.random.default_rng(seed)
         keep = np.zeros((max(sc.tags.values()) + 1, len(gases)))
@@ -256,24 +290,28 @@ class Port:
             for t, c in self.sticking(g, temperature).items():
                 keep[sc.tags[t], k] = c
         gate = sc.tags[self.opening]
-        c, nor = [], []
-        for ob in sc.objects:
-            v, f, t = sc.parts[ob[1]]
-            c.append((ob[2] + v @ ob[3])[f[t == gate]])
-        c = np.concatenate(c)
+        ob, tri, c, size = self._surface(self.opening)
         nor = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0])
-        size = np.linalg.norm(nor, axis=1)
         nor /= np.where(size > 0, size, 1.0)[:, None]
-        area = 0.5 * size.sum()
+        area = self.area(self.opening)
+        if not area > 0:
+            raise ValueError(f"{self.opening!r} is hidden inside another part")
         cum = np.cumsum(size) / size.sum()
         # uniform on the openings, evenly over their area
         k = np.minimum(np.searchsorted(cum, (np.arange(n) + rng.random(n)) / n), len(c) - 1)
         a, b = rng.random((2, n))
         a, b = np.where(a + b > 1, 1 - a, a), np.where(a + b > 1, 1 - b, b)
+        redo = np.nonzero(~self._free(ob[k], tri[k], a, b))[0] if sc.unions else ()
+        while len(redo):        # hidden places of the opening: others instead
+            k[redo] = np.minimum(np.searchsorted(cum, rng.random(len(redo))), len(c) - 1)
+            p, q = rng.random((2, len(redo)))
+            a[redo], b[redo] = np.where(p + q > 1, 1 - p, p), np.where(p + q > 1, 1 - q, q)
+            redo = redo[~self._free(ob[k[redo]], tri[k[redo]], a[redo], b[redo])]
         x = c[k, 0] + a[:, None] * (c[k, 1] - c[k, 0]) + b[:, None] * (c[k, 2] - c[k, 0])
         normal, w, own = nor[k], np.ones((n, len(gases))), np.arange(n)
         got = np.zeros((n, len(gases)))
         lost = hits = 0
+        caught = []
         while len(x):
             d = _cosine(normal, rng.random(len(x)), rng.random(len(x)))
             h = sc.trace(x + 1e-9 * normal, d)
@@ -284,6 +322,10 @@ class Port:
             x = x[go] + 1e-9 * normal[go] + h.t[go, None] * d[go]
             normal, w, own, s = h.normal[go], w[go], own[go], keep[h.tag[go]]
             got[own] += w * s
+            if catch is not None:
+                m = h.tag[go] == sc.tags[catch]
+                e = d[go][m]
+                caught.append((x[m], e, -np.einsum("ij,ij->i", e, normal[m]), (w * s)[m, 0] / n))
             w = w * (1 - s)
             # molecules of little weight: most are dropped, the others count for them
             top = w.max(axis=1, initial=0.0)
@@ -297,7 +339,11 @@ class Port:
                           stacklevel=2)
         full = {g: area * mean_speed(g, temperature) / 4 for g in gases}
         part, err = got.mean(axis=0), got.std(axis=0) / np.sqrt(n)
-        return PortSpeed({g: float(full[g] * p) for g, p in zip(gases, part)},
-                         {g: float(full[g] * p) for g, p in zip(gases, err)},
-                         {g: float(p) for g, p in zip(gases, part)},
-                         float(area), float(lost / n), float(hits / n))
+        r = PortSpeed({g: float(full[g] * p) for g, p in zip(gases, part)},
+                      {g: float(full[g] * p) for g, p in zip(gases, err)},
+                      {g: float(p) for g, p in zip(gases, part)},
+                      float(area), float(lost / n), float(hits / n))
+        if catch is None:
+            return r, None
+        empty = (np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0), np.zeros(0))
+        return r, tuple(np.concatenate(q) for q in zip(empty, *caught))

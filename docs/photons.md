@@ -24,6 +24,9 @@ f.save("flux.npz"); f.write_csv("flux.csv")
 where it lands. Without `e_min` the threshold is 10 eV, the value in common use for
 desorption; 0 counts all photons.
 
+When only photons above one energy matter, `reflect_light(..., e_min=10)` does not follow the others
+([reflection.md](reflection.md#an-energy-limit)).
+
 For any other distribution, `deposits(..., e_min=10)` ([post.md](post.md)) keeps only the
 power and the number of photons above the energy:
 

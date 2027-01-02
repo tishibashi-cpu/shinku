@@ -17,8 +17,10 @@ from ..result import Result, no_window, save
 from . import chamber as shapes
 from .chamber import Chamber
 from .conductance import conductance, speed_at
+from .gas import Adsorption, Diffusion, PowerLaw, bake, table
 from .model import Model, write_profile
 from .profile import Profile, curve
+from .pumpdown import pump_down
 from .thermal import Outgassing
 from .units import convert, si_unit
 
@@ -29,7 +31,8 @@ KINDS = {"pipe": {"shape", "length", "start", "direction", "up", "to", "after", 
          "bend": {"shape", "radius", "angle", "start", "direction", "toward", "after", "ends"},
          "stl": {"file", "scale", "solid"}}
 SECTIONS = {"title", "length_unit", "speed_unit", "model", "part", "mark", "pump", "gas", "line",
-            "curve", "conductance", "speed"}
+            "curve", "conductance", "speed", "wall_temperature", "pump_down",
+            "adsorption"}
 
 
 @dataclass(repr=False)
@@ -42,6 +45,7 @@ class ChamberResult(Result):
     text: str
     pressure: object = None
     lines: dict = field(default_factory=dict)
+    history: object = None      # ``shinku.kiryu.pumpdown.History`` with [pump_down]
 
     def report(self) -> str:
         """The text of report.txt."""
@@ -54,6 +58,8 @@ class ChamberResult(Result):
         (out / "report.txt").write_text(self.text + "\n", encoding="utf-8")
         if self.pressure is None:
             return
+        if self.history is not None:
+            self.history.write_csv(out / "history.csv")
         self.pressure.write_html(out / "wall.html", self.title)
         self.pressure.write_vtk(out / "wall.vtk")
         for name, q in self.lines.items():
@@ -67,7 +73,7 @@ class ChamberResult(Result):
             print("no figures: they need matplotlib", file=sys.stderr)
         else:
             d = self._drawings()
-            save({k: d[k] for k in self.lines}, out)
+            save({k: d[k] for k in [*self.lines, *["history"][:self.history is not None]]}, out)
 
     def _drawings(self) -> dict:
         from . import plots
@@ -75,6 +81,8 @@ class ChamberResult(Result):
             return {}
         out = {k: lambda ax, k=k, q=q: plots.plot_pressure(
             q, ax, title=k, xlabel="distance along the line [m]") for k, q in self.lines.items()}
+        if self.history is not None:
+            out["history"] = lambda ax: plots.plot_history(self.history, ax)
         out.setdefault("wall", lambda ax: plots.plot_wall(self.pressure, ax=ax))
         out.setdefault("balance", lambda ax: plots.plot_balance(self.pressure, ax))
         return out
@@ -173,14 +181,67 @@ def _table(path):
     return [r for r in rows if len(r) == 3]
 
 
+def _decay(row, u, where, heat):
+    """The law of [[gas]] decay = {...}; heat: the bakeout of the surface."""
+    if row is None:
+        return None
+    where += ", decay"
+    if not isinstance(row, dict) or ("power" in row) == ("thickness" in row):
+        raise InputError(f"{where}: give {{power = ...}} or {{thickness = ..., diffusivity = ...}}")
+    try:
+        if "power" in row:
+            _only(row, {"power", "at", "hold"}, where)
+            return PowerLaw(**row)
+        _only(row, {"thickness", "diffusivity", "at", "hold", "energy", "age", "reference"}, where)
+        _need(row, "diffusivity", where)
+        return Diffusion(**{**row, "thickness": u * row["thickness"],
+                            "energy": 1e3 * row.get("energy", 0.0), "temperature": heat})
+    except (ValueError, TypeError) as err:
+        raise InputError(f"{where}: {err}") from err
+
+
+def _heat(row, room):
+    """Temperatures against time of [pump_down] bake = {...}, {tag: pairs}; None: all surfaces."""
+    if "bake" not in row:
+        return {}
+    where = "pump_down, bake"
+    q = row["bake"]
+    _only(q, {"temperature", "start", "duration", "ramp", "tags"}, where)
+    try:
+        h = bake(*(_need(q, n, where) for n in ("temperature", "start", "duration")),
+                 q.get("ramp", 7200.0), room)
+        table(h)
+    except (ValueError, TypeError) as err:
+        raise InputError(f"{where}: {err}") from err
+    return {tag: h for tag in q.get("tags", [None])}
+
+
+def _pump_down(row, model, heat):
+    where = "pump_down"
+    _only(row, {"until", "from", "per_decade", "start", "off", "bake"}, where)
+    end = _need(row, "until", where)
+    first = row.get("from", min(1.0, 1e-3 * end))
+    if not 0 < first < end:
+        raise InputError(f"{where}: from and until [s] must increase from above 0")
+    n = int(np.ceil(np.log10(end / first) * row.get("per_decade", 10))) + 1
+    times = np.geomspace(first, end, max(n, 2))
+    for h in heat.values():                 # show the bakeout, too
+        t = np.array([q[0] for q in h])
+        t = np.concatenate([np.linspace(a, b, 17) for a, b in zip(t, t[1:])])
+        times = np.union1d(times, t[(t > first) & (t < end)])
+    times = times[np.r_[True, np.diff(times) > 1e-9 * end]]
+    return pump_down(model, times, row.get("start"), row.get("off", ()),
+                     temperature=heat.get(None, heat) if heat else None)
+
+
 def run(data, folder=Path("."), rays=None):
-    """(text, result or None, {line name: profile}) of an input file."""
+    """(text, result or None, {line name: profile}, history or None) of an input file."""
     ch = build(data, folder)
     u, v = _unit(data, "length_unit", LENGTH, "m"), _unit(data, "speed_unit", SPEED, "m3/s")
     m = data.get("model", {})
     _only(m, {"size", "rays", "temperature", "n_arc", "seed"}, "model")
     temperature = m.get("temperature", 293.15)
-    out, profiles, result = [], {}, None
+    out, profiles, result, history = [], {}, None, None
     for k, row in enumerate(data.get("conductance", []), 1):
         where = f"conductance {k}"
         _only(row, {"from", "to", "gases", "n"}, where)
@@ -206,9 +267,13 @@ def run(data, folder=Path("."), rays=None):
         r = speed_at(ch, at, sticking, speeds, gases, row.get("n", 200_000), temperature)
         out.append(f"effective speed at {at} (all pumps together)")
         out += [f"  {g:5}{1e3 * r.speed[g]:10.4g} +- {1e3 * r.error[g]:.2g} l/s" for g in r.speed]
-    if "gas" in data:
+    if "gas" in data or "pump_down" in data:
         size = u * _need(m, "size", "model")
         model = Model(ch, size, rays or m.get("rays", 1024), temperature, m.get("seed", 1))
+        try:
+            model.wall_temperature(data.get("wall_temperature", {}))
+        except (KeyError, ValueError, TypeError) as err:
+            raise InputError(f"wall_temperature: {err.args[0]}") from err
         for k, row in enumerate(data.get("pump", []), 1):
             where = f"pump {row.get('name', k)}"
             _only(row, {"name", "tag", "center", "radius", "speed", "sticking"}, where)
@@ -218,10 +283,24 @@ def run(data, folder=Path("."), rays=None):
             model.pump(row.get("name", row.get("tag", f"pump {k}")), **_place(row, u, where),
                        speed=None if s is None else {g: v * x for g, x in s.items()},
                        sticking=row.get("sticking"))
-        for k, row in enumerate(data["gas"], 1):
+        heat = _heat(data.get("pump_down", {}), temperature)
+        for k, row in enumerate(data.get("adsorption", []), 1):
+            where = f"adsorption {k}"
+            _only(row, {"tag", "gas", "coverage", "density", "energy", "sticking", "frequency"}, where)
+            if "pump_down" not in data:
+                raise InputError(f"{where}: only with [pump_down]; it does not change a steady state")
+            q = {n: row[n] for n in ("density", "sticking", "frequency") if n in row}
+            try:
+                if "energy" in row:
+                    q["energy"] = tuple(1e3 * np.broadcast_to(np.asarray(row["energy"], float), 2))
+                model.adsorption(_need(row, "tag", where), {row.get("gas", "H2O"): Adsorption(**q)},
+                                 row.get("coverage", 1.0))
+            except (KeyError, ValueError, TypeError) as err:
+                raise InputError(f"{where}: {err.args[0]}") from err
+        for k, row in enumerate(data.get("gas", []), 1):
             where = f"gas {row.get('name', k)}"
             _only(row, {"name", "tag", "center", "radius", "rate", "total", "energy", "temperature",
-                        "reference"}, where)
+                        "reference", "decay"}, where)
             if ("rate" in row) == ("total" in row):
                 raise InputError(f"{where}: give either rate [Pa m^3/(s m^2)] or total [Pa m^3/s]")
             place = _place(row, u, where)
@@ -237,8 +316,17 @@ def run(data, folder=Path("."), rays=None):
                      for g, x in q.items()}
             model._spread(row.get("name", row.get("tag", f"gas {k}")),
                           model._where(place.get("tag"), place.get("center"), place.get("radius")),
-                          q, "total" in row)
-        result = model.solve()
+                          q, "total" in row, _decay(row.get("decay"), u, where,
+                                                    heat.get(None, heat.get(row.get("tag")))))
+        if "pump_down" in data:
+            history = _pump_down(data["pump_down"], model, heat)
+            p = history.mean()["total"]
+            out += [f"after {t:9.3g} s: {q:.3e} Pa, mean on the wall"
+                    for t, q in zip(history.time[::-10][::-1], p[::-10][::-1])]
+            out += ["", f"state after {history.time[-1]:g} s"]
+            result = history.state()
+        else:
+            result = model.solve()
         out.append(result.report())
         for k, row in enumerate(data.get("line", []), 1):
             where = f"line {row.get('name', k)}"
@@ -261,8 +349,8 @@ def run(data, folder=Path("."), rays=None):
                 raise InputError(f"{where}: {err}") from err
             profiles[row.get("name", f"curve{k}")] = result.on_curve(p)
     elif not out:
-        raise InputError("nothing to compute: give [[gas]], [[conductance]] or [[speed]]")
-    return "\n".join(out), result, profiles
+        raise InputError("nothing to compute: give [[gas]], [pump_down], [[conductance]] or [[speed]]")
+    return "\n".join(out), result, profiles, history
 
 
 def _convert(argv) -> int:
@@ -320,7 +408,7 @@ def main(argv=None) -> int:
         warnings.simplefilter("always")
         try:
             data = tomllib.loads(path.read_text(encoding="utf-8"))
-            text, result, profiles = run(data, path.parent, a.rays)
+            text, result, profiles, history = run(data, path.parent, a.rays)
         except (OSError, ValueError, KeyError, TypeError) as e:
             print(f"shinku-kiryu: {e.args[0] if isinstance(e, KeyError) else e}", file=sys.stderr)
             return 1
@@ -330,7 +418,7 @@ def main(argv=None) -> int:
     print(text)
     out = Path(a.output or path.stem)
     no_window()
-    ChamberResult(data.get("title", path.stem), text, result, profiles).write(out)
+    ChamberResult(data.get("title", path.stem), text, result, profiles, history).write(out)
     print(f"\nwrote {out}/")
     return 0
 

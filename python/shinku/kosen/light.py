@@ -161,7 +161,12 @@ class Light(Result):
 
         def row(name, v, err, unit):
             return f"  {name:26}{v:.4g}" + (f" +- {err:.1g}" if err else "") + f" {unit}"
-        out += [row("power", p, e, "W"), row("photons", n, f, "1/s")]
+        name = f"photons above {d.e_min:g} eV" if d.e_min else "photons"
+        out += [row("power", p, e, "W"), row(name, n, f, "1/s")]
+        limit = getattr(self.result, "e_min", 0.0)
+        if limit:
+            out.append(f"  reflected photons below {limit:g} eV are left out "
+                       f"({self.result.cut_power:.2g} W with the part upstream)")
         if self.has_reflections and p > 0:
             m = d.order > 0
             out.append(f"  {'after a reflection':26}{100 * d.power[m].sum() / p:.3g} % of the power, "

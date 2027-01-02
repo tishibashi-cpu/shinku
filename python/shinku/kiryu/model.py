@@ -43,6 +43,8 @@ class Model:
         self.kiryu = Kiryu(self.exchange, temperature)
         self.temperature = float(temperature)
         self.sources: dict = {}             # name -> {gas: molecules/s per cell}
+        self.adsorbed: list = []            # (gas, mask of cells, Adsorption, coverage)
+        self.laws: dict = {}                # name -> factor against time, for ``pump_down``
 
     def area(self, tag) -> float:
         """Area that the gas sees [m^2], as counted by the rays (about 1%)."""
@@ -64,7 +66,15 @@ class Model:
         self.kiryu.add_pump(name, self._where(tag, center, radius), speed, sticking)
         return self
 
-    def _spread(self, name, k, per_area, total):
+    def wall_temperature(self, temperatures):
+        """Surfaces that are colder or warmer than the rest: {tag: K}. Molecules leave them with
+        their temperature. Speeds of pumps and gas loads [Pa m^3/s] still refer to the
+        ``temperature`` of the model, whatever the surface."""
+        for tag, t in temperatures.items():
+            self.kiryu.set_temperature(self.patches.select(tag), t)
+        return self
+
+    def _spread(self, name, k, per_area, total, law=None):
         a = self.kiryu.strip_area[k]
         cell = np.bincount(self.patches.strip_patch[k], weights=a, minlength=len(self.patches))
         if name in self.sources:
@@ -72,17 +82,37 @@ class Model:
         scale = 1 / (K_BOLTZMANN * self.temperature)
         self.sources[name] = {g: cell * scale * (q / a.sum() if total else q)
                               for g, q in per_area.items()}
+        if law is not None:
+            self.laws[name] = law
 
-    def outgassing(self, rates, name=None):
-        """Gas from surfaces: {tag: {gas: Pa m^3/(s m^2)}}. 1 mbar l/(s cm^2) = 1000."""
+    def outgassing(self, rates, name=None, law=None):
+        """Gas from surfaces: {tag: {gas: Pa m^3/(s m^2)}}. 1 mbar l/(s cm^2) = 1000. law: factor on
+        the rates against the time [s] for ``pumpdown.pump_down``, a function such as
+        ``gas.PowerLaw`` or {gas: function}; ``solve`` takes the rates as they are."""
         for tag, q in rates.items():
-            self._spread(name or f"outgassing {tag}", self._where(tag, None, None), q, False)
+            self._spread(name or f"outgassing {tag}", self._where(tag, None, None), q, False,
+                         law)
         return self
 
-    def leak(self, name, rates, tag=None, center=None, radius=None):
+    def leak(self, name, rates, tag=None, center=None, radius=None, law=None):
         """A total amount {gas: Pa m^3/s}, spread over a tag or around a point: a leak,
-        an inlet, a part whose gas load was measured. 1 mbar l/s = 0.1 Pa m^3/s."""
-        self._spread(name, self._where(tag, center, radius), rates, True)
+        an inlet, a part whose gas load was measured. 1 mbar l/s = 0.1 Pa m^3/s. law: as in
+        ``outgassing``."""
+        self._spread(name, self._where(tag, center, radius), rates, True, law)
+        return self
+
+    def adsorption(self, tag, gases, coverage=1.0):
+        """Surfaces to which molecules stick and from which they are freed again, for
+        ``pumpdown.pump_down``: {gas: ``gas.Adsorption``}. coverage: part of the
+        places taken at the start; 1 after a stay in air. In a steady state it changes nothing, so
+        ``solve`` leaves it out."""
+        if not 0 <= coverage <= 1:
+            raise ValueError("coverage: from 0 to 1")
+        cells = self.kiryu.whole(self._where(tag, None, None))
+        for g, a in gases.items():
+            if any(g == h and np.any(cells & m) for h, m, _, _ in self.adsorbed):
+                raise ValueError(f"there is already {g} on part of {tag!r}")
+            self.adsorbed.append((g, cells, a, float(coverage)))
         return self
 
     def desorption(self, name, rates):
@@ -102,10 +132,11 @@ class Model:
 
 @dataclass
 class Result:
-    """Steady state for all gases."""
+    """Steady state for all gases, or the state at one time (``pumpdown.History.state``)."""
 
     model: Model
     gases: dict         # gas -> Solution
+    sources: dict = None        # at that time, as ``Model.sources``; None: steady state
 
     def __getitem__(self, gas) -> Solution:
         return self.gases[gas]
@@ -117,20 +148,29 @@ class Result:
 
     def at(self, points, n_rays=4096) -> dict:
         """Pressure at points inside [Pa], {gas: values, "total": values}."""
+        r = {g: q[0] for g, q in self._at(points, n_rays).items()}
+        r["total"] = sum(r.values())
+        return r
+
+    def density_at(self, points, n_rays=4096) -> dict:
+        """Molecules per volume at points inside [1/m^3], {gas: values}."""
+        return {g: q[1] for g, q in self._at(points, n_rays).items()}
+
+    def _at(self, points, n_rays):
+        """Pressure and density at points, {gas: (2, n)}."""
         points = np.atleast_2d(np.asarray(points, dtype=float))
         ch = self.model.chamber
         if isinstance(ch, Chamber) and ch.bodies and len(ch.bodies) == len(ch._mesh):
             out = ch.depth(points) <= 0
             if out.any():
-                warnings.warn(f"{out.sum()} points are not inside the chamber: nan", stacklevel=2)
+                warnings.warn(f"{out.sum()} points are not inside the chamber: nan", stacklevel=3)
         else:
             out = np.zeros(len(points), dtype=bool)
-        r = {g: np.full(len(points), np.nan) for g in self.gases}
+        r = {g: np.full((2, len(points)), np.nan) for g in self.gases}
         if not out.all():
             v = view(self.model.patches, points[~out], n_rays)
             for g, s in self.gases.items():
-                r[g][~out] = s.pressure_at(v)
-        r["total"] = sum(r.values())
+                r[g][:, ~out] = s.pressure_at(v), s.density_at(v)
         return r
 
     def along(self, start, end, n=101, n_rays=4096) -> dict:
@@ -143,17 +183,24 @@ class Result:
         """Pressure along a ``profile.curve``, or at points (n, 3) in order. Points that
         are not inside the chamber: nan."""
         points, s = _places(points)
-        r = self.at(points, n_rays)
-        r.pop("total")
-        return Profile(s, r, self.model.temperature, points)
+        both = self._at(points, n_rays)
+        r = Profile(s, {g: q[0] for g, q in both.items()}, self.model.temperature, points)
+        if self.model.kiryu.wall is not None:
+            r.counted = {g: q[1] for g, q in both.items()}
+        return r
 
     def balance(self) -> list:
-        """Rows (gas, "pump" or "source", name, Pa m^3/s, share)."""
+        """Rows (gas, "pump", "source" or "volume", name, Pa m^3/s, share of the
+        sources). "volume": what the pumps take beyond the sources, while the pressure changes."""
         kt, rows = K_BOLTZMANN * self.model.temperature, []
         for g, s in self.gases.items():
             total = s.source.sum()
-            each = [("source", n, q[g].sum()) for n, q in self.model.sources.items() if g in q]
+            each = [("source", n, q[g].sum()) for n, q in (
+                self.model.sources if self.sources is None else self.sources).items() if g in q]
             each += [("pump", n, q) for n, q in s.pumped.items()]
+            if self.sources is not None:
+                each.insert(-len(s.pumped) or len(each),
+                            ("volume", "gas in the chamber", sum(s.pumped.values()) - total))
             rows += [(g, k, n, float(q * kt), float(q / total) if total > 0 else 0.0)
                      for k, n, q in each]
         return rows
@@ -171,6 +218,12 @@ class Result:
                        f"{p[seen].max():12.3e}")
         out += ["", f"{'gas':6}{'':8}{'name':28}{'Pa m^3/s':>12}{'share':>9}"]
         out += [f"{g:6}{k:8}{n:28}{q:12.3e}{100 * f:8.1f}%" for g, k, n, q, f in self.balance()]
+        wall = self.model.kiryu.wall
+        if wall is not None:
+            p = self.model.patches
+            out += ["", "walls at another temperature: " + ", ".join(
+                f"{n} {wall[p.patch_tag == i][0]:g} K" for n, i in p.scene.tags.items()
+                if np.any(wall[p.patch_tag == i] != self.model.temperature))]
         return "\n".join(out)
 
     # ---- files

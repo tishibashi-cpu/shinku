@@ -36,6 +36,7 @@ Unknown or misspelled entries are errors, never ignored. Paths start at the fold
 | | `spacing` | 2e-3 | [m] of the light on the wall |
 | | `e_min` | 10 | [eV]; photons below it are not counted |
 | | `reflection` | true | |
+| | `reflect_above` | 0 | [eV]; reflected photons below it are not followed ([reflection.md](reflection.md#an-energy-limit)), at most `e_min` |
 | | `photons` | 1000000 | of the Monte Carlo of the reflections; direct light with `method = "montecarlo"` always takes 1000000 |
 | | `seed` | 1 | of the reflections, of the direct light with "montecarlo", and of the [particle slices](direct.md) with "auto" |
 | `[[surface]]` | `part` | all | later ones replace earlier ones |

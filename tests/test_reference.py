@@ -6,9 +6,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CODE = ROOT / "python" / "shinku"
-# Not in the reference: commands (user guide) and what only they use
+# Not in the reference: commands (user guide) and what only they use, and internal helpers
 LEFT_OUT = {"shinku.kagero.cli", "shinku.sadcheck.cli", "shinku.sadcheck.__main__",
-            "shinku.sadcheck.cache", "shinku.sadcheck.lattices", "shinku.sadcheck.notes"}
+            "shinku.sadcheck.cache", "shinku.sadcheck.lattices", "shinku.sadcheck.notes",
+            "shinku._device", "shinku._ordered"}
 
 
 def modules():

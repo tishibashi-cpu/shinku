@@ -84,6 +84,13 @@
    :members:
 ```
 
+## gpu
+
+```{eval-rst}
+.. automodule:: shinku.kosen.gpu
+   :members:
+```
+
 ## light
 
 ```{eval-rst}

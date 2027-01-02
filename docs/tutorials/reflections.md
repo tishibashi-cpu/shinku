@@ -79,7 +79,9 @@ The blue line is the direct light, before any reflection. The table is for one c
   below 1 eV (0.007 eV on average). The lower the energy, the wider the light spreads, and these leave the
   plane of the orbit by 7 to 54 mrad instead of 1/γ = 0.17 mrad. They land 10 to 25 mm above and below the
   middle: on the top and the bottom, which the mask does not cover, and on the round side, where its shadow
-  is shorter. They carry too little energy to heat the wall or to release gas.
+  is shorter. They carry too little energy to heat the wall or to release gas. To leave them out, count only the
+  photons above an energy: `light.on_wall(e_min=10)` instead of `light.deposits` (10 eV). The blue line is then zero
+  in the shadow.
 - Roughness matters most there. A smooth pipe reflects the light at its small angle further along
   the pipe, over the short shadow; a rough one scatters some of it into the shadow.
 - The two models differ by nearly a factor of two in the power in the shadow. The roughness of a
@@ -103,6 +105,9 @@ statistical error. For the photons in the shadow, with two different seeds:
 The error falls as one over the square root of the number: ten times more photons, three times less
 error. How many are needed depends on the place you ask about. The power on the whole cell is known to
 better than 0.1 % when that on a small shaded spot is still a guess.
+
+When only photons above some energy count, as for the gas, `direct.reflected(surface, e_min=10)` spends no
+macro-photons on the others ([details](../reflection.md#an-energy-limit)).
 
 The statistical error says nothing about the reflectivity, the roughness or the shape of the wall.
 Those are usually the larger errors.

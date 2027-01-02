@@ -21,7 +21,7 @@ from dataclasses import dataclass, fields, replace
 
 import numpy as np
 
-from .post import _above, _parts, deposits
+from .post import _above, _limit, _parts, _refuse, deposits
 from .scene import Scene
 
 E_MIN = 10.0       # [eV] threshold in common use for photon-stimulated desorption
@@ -143,8 +143,11 @@ def photon_flux(light, scene: Scene, sources, table, s_edges, e_min=(E_MIN,),
 
     light: result of ``direct_light`` (then everything is absorbed where it
     lands) or ``reflect_light`` on this scene, with its sources and element
-    table. s_edges: bins along the chamber [m]. faces: also per triangle."""
+    table; when its own e_min was given, no threshold here can be below it.
+    s_edges: bins along the chamber [m]. faces: also per triangle."""
     e_min = np.atleast_1d(np.asarray(e_min, dtype=float))
+    if np.any(e_min < _limit(light, "absorbed")):
+        _refuse(_limit(light, "absorbed"))
     s_edges = np.asarray(s_edges, dtype=float)
     if len(s_edges) < 2 or np.any(np.diff(s_edges) <= 0):
         raise ValueError("s_edges must increase")

@@ -15,7 +15,7 @@ TABLES = {
     "beam": {"current": NEED, "bunches": EACH, "direction": "+s", "size": "equilibrium"},
     "wall": {"file": NEED, "range": NEED, "upstream": 50.0, "precision": {}},
     "light": {"method": "auto", "spacing": 2e-3, "e_min": 10.0, "reflection": True,
-              "photons": 1_000_000, "seed": 1},
+              "reflect_above": 0.0, "photons": 1_000_000, "seed": 1},
     "pressure": {"model": "3d", "cell": NEED, "angles": 16, "rays": 1024, "temperature": 293.15,
                  "gases": ["H2", "CO", "CO2", "CH4"], "ends": "closed", "seed": 1,
                  "check": False},
@@ -105,6 +105,9 @@ def complete(data) -> dict:
                      (out["output"]["step"], "[output] step")):
         if not (_number(x) and x > 0):
             raise InputError(f"{where}: a number above 0")
+    low, count = out["light"]["reflect_above"], out["light"]["e_min"]
+    if not (_number(low) and _number(count) and 0 <= low <= max(count, 0)):
+        raise InputError("[light] reflect_above: from 0 to e_min, or photons that count are missing")
     size = out["beam"]["size"]
     if isinstance(size, dict):
         only(size, {"emit_x", "emit_y"}, "[beam] size")
