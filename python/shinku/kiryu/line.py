@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 from scipy.sparse import coo_array, diags
-from scipy.sparse.linalg import spsolve
+from scipy.sparse.linalg import splu, spsolve
 
 
 def _checked(value, name):
@@ -103,6 +103,19 @@ class Line:
         negative, solve with ``matrix()``."""
         _checked(self.gas, "gas")
         return spsolve(self.matrix(), self.gas)
+
+    def solve_many(self, gas):
+        """Pressures [Pa] for columns of loads [Pa m^3/s], shape (cells, cases).
+
+        Factor once per call. Pump speeds, duct and ring must be shared by
+        all columns. Include any side gas contributions in every load.
+        This does not read or overwrite self.gas.
+        """
+        loads = np.asarray(gas, dtype=float)
+        if loads.ndim != 2 or loads.shape[0] != len(self.s) or not loads.shape[1]:
+            raise ValueError("gas must have shape (cells, cases) with at least one case")
+        _checked(loads, "gas")
+        return splu(self.matrix()).solve(np.asfortranarray(loads))
 
     def matrix(self):
         """Return the cell balance matrix in CSC format [m^3/s]."""

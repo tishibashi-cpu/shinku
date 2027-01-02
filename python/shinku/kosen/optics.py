@@ -184,14 +184,25 @@ class Reflectivity:
 
     def __call__(self, energy, angle) -> np.ndarray:
         energy, angle = np.broadcast_arrays(np.asarray(energy, float), np.asarray(angle, float))
+        return self._at_energy(energy)(angle)
+
+    def _at_energy(self, energy, *, native=False):
+        """Reuse energy interpolation indices over a sweep of angles."""
+        i, fe = _locate(self.log_e, self._ue, np.log(np.maximum(energy, 1e-30)))
+        return lambda angle: self._evaluate(energy, angle, i, fe, native)
+
+    def _evaluate(self, energy, angle, i, fe, native):
         angle = np.where(energy > self.e_max, np.minimum(angle * energy / self.e_max, np.pi / 2),
                          angle)
-        i, fe = _locate(self.log_e, self._ue, np.log(np.maximum(energy, 1e-30)))
         small = angle < self.angle[0]
         j, fa = _locate(self.log_a, self._ua, np.log(np.maximum(angle, self.angle[0])))
         v = self.values
-        r = ((1 - fe) * ((1 - fa) * v[i, j] + fa * v[i, j + 1])
-             + fe * ((1 - fa) * v[i + 1, j] + fa * v[i + 1, j + 1]))
+        if native:
+            from .. import _kosen
+            r = _kosen._interpolate_grid(v, i, fe, j, fa)
+        else:
+            r = ((1 - fe) * ((1 - fa) * v[i, j] + fa * v[i, j + 1])
+                 + fe * ((1 - fa) * v[i + 1, j] + fa * v[i + 1, j + 1]))
         # linear to 1 at angle 0
         return np.where(small, 1 - (1 - r) * angle / self.angle[0], r)
 

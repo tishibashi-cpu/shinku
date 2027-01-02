@@ -56,6 +56,30 @@ inline double hit_box(const Box& b, const Vec3& o, const Vec3& inv, double t0, d
   return t0;
 }
 
+// Intersect both children at once. Ordered comparisons ignore NaN slab
+// endpoints exactly as hit_box does for a ray in a boundary plane.
+inline std::array<double, 2> children(const Box& l, const Box& r, const Vec3& o,
+                                      const Vec3& inv, double t0, double t1) {
+#if (defined(__clang__) || defined(__GNUC__)) && (defined(__aarch64__) || defined(__SSE2__)) && defined(KOSEN_SIMD_BOXES)
+  using Pair = double __attribute__((vector_size(16)));
+  Pair near_t{t0, t0}, far_t{t1, t1};
+  for (int a = 0; a < 3; ++a) {
+    const Pair lo{axis(l.lo, a), axis(r.lo, a)};
+    const Pair hi{axis(l.hi, a), axis(r.hi, a)};
+    const Pair x = (lo - axis(o, a)) * axis(inv, a);
+    const Pair y = (hi - axis(o, a)) * axis(inv, a);
+    const Pair first = x > y ? y : x;
+    const Pair last = x > y ? x : y;
+    near_t = first > near_t ? first : near_t;
+    far_t = last < far_t ? last : far_t;
+  }
+  const double inf = std::numeric_limits<double>::infinity();
+  return {near_t[0] > far_t[0] ? inf : near_t[0], near_t[1] > far_t[1] ? inf : near_t[1]};
+#else
+  return {hit_box(l, o, inv, t0, t1), hit_box(r, o, inv, t0, t1)};
+#endif
+}
+
 struct ClosestHit {
   double t = std::numeric_limits<double>::infinity();
   std::int64_t tri = -1;  // -1: no hit
@@ -97,29 +121,52 @@ class BoxTree {
     if (nodes_.empty()) return;
     const Vec3 inv{1.0 / ray.dir.x, 1.0 / ray.dir.y, 1.0 / ray.dir.z};
     // depth <= kMaxSahDepth + log2(n) + 1, so 256 entries suffice
-    std::array<std::int32_t, 256> stack;
+    struct Visit { std::int32_t node; double entry; };
+    std::array<Visit, 256> stack;
     int sp = 0;
-    stack[sp++] = 0;
+    const double root = hit_box(nodes_[0].box, ray.origin, inv, t_min, t_best);
+    if (root == std::numeric_limits<double>::infinity()) return;
+    stack[sp++] = {0, root};
     while (sp > 0) {
-      const Node& nd = nodes_[stack[--sp]];
-      if (hit_box(nd.box, ray.origin, inv, t_min, t_best) == std::numeric_limits<double>::infinity())
-        continue;
+      const Visit visit = stack[--sp];
+      // Only the upper bound can shrink since this box was tested.
+      if (visit.entry > t_best) continue;
+      const Node& nd = nodes_[visit.node];
       if (nd.count > 0) {
         for (std::int32_t k = 0; k < nd.count; ++k) test(order_[nd.first + k], t_best);
       } else {
         const std::int32_t l = nd.left, r = nd.left + 1;
-        const double tl = hit_box(nodes_[l].box, ray.origin, inv, t_min, t_best);
-        const double tr = hit_box(nodes_[r].box, ray.origin, inv, t_min, t_best);
+        const auto distances = children(nodes_[l].box, nodes_[r].box, ray.origin, inv, t_min, t_best);
+        const double tl = distances[0], tr = distances[1];
         // push the farther child first so the nearer one is visited first
         if (tl <= tr) {
-          if (tr < t_best) stack[sp++] = r;
-          if (tl < t_best) stack[sp++] = l;
+          if (tr < t_best) stack[sp++] = {r, tr};
+          if (tl < t_best) stack[sp++] = {l, tl};
         } else {
-          if (tl < t_best) stack[sp++] = l;
-          if (tr < t_best) stack[sp++] = r;
+          if (tl < t_best) stack[sp++] = {l, tl};
+          if (tr < t_best) stack[sp++] = {r, tr};
         }
       }
     }
+  }
+
+  // Depth-first GPU layout. The escape link skips an entire missed subtree.
+  void pack(float* dst, std::int64_t* indices) const {
+    std::copy(order_.begin(), order_.end(), indices);
+    std::size_t next = 0;
+    auto visit = [&](auto& self, int id) -> void {
+      const auto& n = nodes_[id];
+      float* row = dst + 9 * next++;
+      for (int k=0; k<3; ++k) {
+        row[k] = axis(n.box.lo, k);
+        row[k+3] = axis(n.box.hi, k);
+      }
+      row[6] = n.first;
+      row[7] = n.count;
+      if (!n.count) { self(self, n.left); self(self, n.left+1); }
+      row[8] = next;
+    };
+    if (!nodes_.empty()) visit(visit, 0);
   }
 
  private:
@@ -268,6 +315,8 @@ class BVH {
   std::size_t size() const { return tris_.size(); }
   std::size_t node_count() const { return tree_.node_count(); }
   Box bounds() const { return tree_.bounds(); }
+  void pack(float* dst, std::int64_t* indices) const { tree_.pack(dst, indices); }
+  bool valid(std::size_t i) const { return !degenerate_[i]; }
   const Triangle& triangle(std::size_t i) const { return tris_[i]; }
 
   // Closest hit with t in (t_min, t_max); the triangle `skip` is ignored

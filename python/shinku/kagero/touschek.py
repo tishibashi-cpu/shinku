@@ -21,6 +21,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from .._ordered import ordered
 from ..constants import C_LIGHT, R_E
 from ..sad.export import with_errors
 from ..sad.runner import SadError, run_sad, select_line
@@ -92,6 +93,37 @@ def loss_rate(b: Beam, delta, particles, at=slice(None)) -> np.ndarray:
     tm = beta2 * np.square(np.broadcast_to(np.asarray(delta, dtype=float), b1.shape))
     f = np.sqrt(np.pi * (b1**2 - b2**2)) * _function(tm, b1, b2)
     return R_E**2 * C_LIGHT * particles / (8 * np.pi * b.gamma**2 * vol) * f
+
+
+def loss_rate_scan(b: Beam, delta, particles, *, workers=1):
+    """Loss rates (cases, positions) for fixed optics and varying bunch charge.
+
+    delta is a vector of positive scalar acceptances. particles is a scalar or
+    one bunch population per case. Reuse quadrature for equal acceptances,
+    retaining the arithmetic order of loss_rate.
+    """
+    ds = np.asarray(delta, dtype=float)
+    if ds.ndim != 1 or not ds.size or not np.all(np.isfinite(ds) & (ds > 0)):
+        raise ValueError("delta must be a non-empty vector of positive finite values")
+    counts = np.broadcast_to(np.asarray(particles, dtype=float), ds.shape)
+    if not np.all(np.isfinite(counts) & (counts >= 0)):
+        raise ValueError("invalid bunch populations")
+    unique, index = np.unique(ds, return_inverse=True)
+    scale = np.sqrt(np.pi * (b.b1**2 - b.b2**2))
+    denominator = 8 * np.pi * b.gamma**2 * b.volume
+    result = np.empty((ds.size, len(b.volume)))
+
+    def integral(d):
+        tm = (1 - 1 / b.gamma**2) * np.square(np.broadcast_to(d, b.b1.shape))
+        return scale * _function(tm, b.b1, b.b2)
+
+    groups = [[] for _ in unique]
+    for i, group in enumerate(index.ravel()):
+        groups[group].append(i)
+    for group, value in enumerate(ordered(integral, unique, workers)):
+        for i in groups[group]:
+            result[i] = R_E**2 * C_LIGHT * counts[i] / denominator * value
+    return result
 
 
 def bunch(current, bunches, circumference) -> float:

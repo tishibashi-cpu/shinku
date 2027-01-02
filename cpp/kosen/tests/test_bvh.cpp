@@ -29,6 +29,17 @@ static ClosestHit brute(const std::vector<Triangle>& tris, const Ray& r) {
 int main() {
   std::mt19937_64 rng(12345);
   std::uniform_real_distribution<double> U(-1.0, 1.0);
+  // Parallel rays on slab boundaries, including 0 * infinity.
+  const Box left{{0, 0, 0}, {1, 1, 1}}, right{{1, 0, 0}, {2, 1, 1}};
+  const double inf = std::numeric_limits<double>::infinity();
+  for (double x : {-1., 0., 1., 2., 3.}) {
+    for (double dx : {-inf, inf, 1., -1.}) {
+      Vec3 origin{x, .5, 2}, inv{dx, inf, -1};
+      const auto pair = children(left, right, origin, inv, 0, 2);
+      CHECK(pair[0] == hit_box(left, origin, inv, 0, 2));
+      CHECK(pair[1] == hit_box(right, origin, inv, 0, 2));
+    }
+  }
   // random soup
   std::vector<Triangle> tris;
   for (int i = 0; i < 3000; ++i) {

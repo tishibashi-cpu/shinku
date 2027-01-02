@@ -6,6 +6,16 @@ second number.
 ## 0.3.1 (not released yet)
 
 - Documentation: corrected the DOI of chapter G1 of the VDI Heat Atlas (heat transfer to the cooling water).
+- Kosen: faster rays in many small batches and faster tables of the reflectivity; the table of a `Reflectivity` is kept for
+  the next run. Results do not change.
+- Kiryu: `Line.solve_many` solves for many gas loads at once; `workers` in `patches.exchange` and `factor.run` shares the
+  work among threads, with the same results. The distances in `conductance.duct` are computed in C++.
+- Kagero: `touschek.loss_rate_scan`, loss rates for many acceptances and bunch charges.
+- Experimental, off unless asked for: rays in 3D on a GPU (`shinku.kosen.gpu`, Metal on Apple Silicon, CUDA through
+  CuPy). The GPU proposes the triangle, the CPU computes the hit in double precision, and each hit is compared with the
+  CPU by default. In the tests so far it is not faster for a whole ring. CUDA has not run on an NVIDIA GPU yet. Wheels
+  do not contain the Metal part, which is built with `SHINKU_BUILD_METAL=1`. See `benchmarks/gpu15.md`, `device22.md`
+  and `device27.md`.
 
 ## 0.3.0 (2026-12-31)
 

@@ -29,6 +29,7 @@ import numpy as np
 from scipy import sparse
 from scipy.stats import qmc
 
+from .._ordered import ordered
 from ..kosen.scene import Scene
 
 END = "end"         # tag of the surfaces that close the ends
@@ -365,9 +366,44 @@ class Exchange:
     flight: np.ndarray = None  # area times mean distance to the next wall [m^3]; sum: 4 volumes
 
 
+def _metal_matrix(rows, cols, area, n_rays, n):
+    """Count integer transitions on Metal and replay per-row FP64 sums."""
+    from .. import _metal
+
+    if not len(rows):
+        return sparse.csr_matrix((n, n))
+    first = int(rows.min())
+    height = int(rows.max()) - first + 1
+    if height*n > 4194304 or len(rows) > 8000000:
+        raise ValueError("reduce exchange batch for Metal transition counts")
+    keys = np.asarray((rows - first)*n + cols, dtype=np.uint32)
+    counts = _metal.transitions(keys, height*n).reshape(height, n)
+    if counts.sum() != len(rows):
+        raise ArithmeticError("incomplete Metal transition count")
+    i, j = counts.nonzero()
+    multiplicity = counts[i, j]
+    # COO -> CSR adds identical weights for duplicates. Repeated addition
+    # preserves its rounding, unlike a single count * weight multiplication.
+    weight = area[first:first+height] / n_rays
+    width = int(multiplicity.max())
+    if height*width > 8000000:
+        raise ValueError("reduce exchange batch for weight replay")
+    partial = np.cumsum(np.broadcast_to(weight[:, None], (height, width)), axis=1)
+    values = partial[i, multiplicity-1]
+    return sparse.csr_matrix((values, (i+first, j)), shape=(n, n))
+
+
 def exchange(patches: Patches, n_rays: int = 4096, seed: int = 1,
-             batch: int = 4_000_000) -> Exchange:
-    """The matrix G (module docstring). n_rays: rays from each patch."""
+             batch: int = 4_000_000, *, workers: int = 1, counts="cpu") -> Exchange:
+    """The matrix G (module docstring). n_rays: rays from each patch.
+
+    workers processes batches in parallel with ordered reduction. Each worker
+    can hold a full batch. Set OMP_NUM_THREADS=1 for outer parallelism.
+    counts="metal" requests GPU histogramming; "auto" permits CPU fallback.
+    Scene selection and histogramming are independent.
+    """
+    if counts not in ("cpu", "metal", "auto"):
+        raise ValueError("counts must be cpu, metal or auto")
     p, n = patches, len(patches)
     m = int(np.ceil(np.log2(max(n_rays, 2))))
     with warnings.catch_warnings():
@@ -380,9 +416,17 @@ def exchange(patches: Patches, n_rays: int = 4096, seed: int = 1,
     lost = total = 0.0
     flight = np.zeros(n)
     step = max(1, batch // n_rays)
-    for k in range(0, n, step):
-        i = np.arange(k, min(k + step, n))
-        u = ((base[None] + rng.random((len(i), 1, 5))) % 1.0).reshape(-1, 5)
+    if workers != 1 and p.scene._core is None:
+        p.scene._build()
+
+    def jobs():
+        for k in range(0, n, step):
+            i = np.arange(k, min(k + step, n))
+            yield i, rng.random((len(i), 1, 5))
+
+    def trace(job):
+        i, offset = job
+        u = ((base[None] + offset) % 1.0).reshape(-1, 5)
         row = np.repeat(i, n_rays)
         end = np.r_[start, len(p.strip_patch)]
         at = cum[start[row]] + u[:, 0] * (cum[end[row + 1]] - cum[start[row]])
@@ -397,11 +441,26 @@ def exchange(patches: Patches, n_rays: int = 4096, seed: int = 1,
         j = p.find(h.object, h.prim, h.u, h.v)
         w = p.area[row] / n_rays
         hit = j >= 0
-        lost += w[~hit].sum()
-        total += w.sum()
-        for end in (row, j):            # both directions, as for G
-            flight += 0.5 * np.bincount(end[hit], weights=(w * h.t)[hit], minlength=n)
-        G = G + sparse.coo_matrix((w[hit], (row[hit], j[hit])), shape=(n, n)).tocsr()
+        path = (w * h.t)[hit]
+        rows, cols = row[hit], j[hit]
+        distance = tuple(0.5 * np.bincount(idx, weights=path, minlength=n) for idx in (rows, cols))
+        matrix = None
+        if counts == "metal" or (counts == "auto" and len(rows) >= 65536):
+            try:
+                matrix = _metal_matrix(rows, cols, p.area, n_rays, n)
+            except (ImportError, AttributeError, ValueError, RuntimeError, ArithmeticError, MemoryError):
+                if counts == "metal":
+                    raise
+        if matrix is None:
+            matrix = sparse.coo_matrix((w[hit], (rows, cols)), shape=(n, n)).tocsr()
+        return w[~hit].sum(), w.sum(), distance, matrix
+
+    for missing, weight, distance, matrix in ordered(trace, jobs(), workers):
+        lost += missing
+        total += weight
+        for v in distance:
+            flight += v
+        G = G + matrix
     lost = float(lost / total)
     if lost > 1e-3:
         warnings.warn(f"{100 * lost:.2g}% of the molecules leave through openings of the scene: "

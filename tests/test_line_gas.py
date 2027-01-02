@@ -60,3 +60,22 @@ def test_side():
     for bad in (0.0, -1.0, np.nan):
         with pytest.raises(ValueError):
             base().side("b", 1.0, bad)
+
+
+@pytest.mark.parametrize("ring", [True, False])
+def test_many_loads(ring):
+    line = Line(np.linspace(0, 10, 101), .2, ring=ring).pump(.4, 5)
+    loads = np.random.default_rng(100).random((100, 5)) * 1e-8
+    for speed in (.1, .3):
+        line.pump(speed, 3)
+        old = line.gas.copy()
+        batch = line.solve_many(loads)
+        np.testing.assert_array_equal(line.gas, old)
+        np.testing.assert_allclose(line.matrix() @ batch, loads, atol=1e-19)
+        for col, pressure in zip(loads.T, batch.T):
+            line.gas = col
+            np.testing.assert_allclose(pressure, line.solve(), rtol=1e-12)
+            np.testing.assert_allclose(pressure @ line.speed, col.sum(), rtol=1e-11)
+    for bad in (loads.T, loads[:, :0], -loads, loads * np.nan):
+        with pytest.raises(ValueError):
+            line.solve_many(bad)

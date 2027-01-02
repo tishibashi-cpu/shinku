@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .._ordered import ordered
 from ..inputfile import EACH, NEED, InputError, _filled, _number, _pair, only, read_toml
 from .chamber import circle, ellipse, racetrack, rectangle
 from .conductance import duct
@@ -166,7 +167,9 @@ class Model:
     n (n / mean)^-alpha per metre, in the same way for each gas; its amount for each gas follows
     from the mixture found at the gauges, and the level is free."""
 
-    def __init__(self, d, folder="."):
+    def __init__(self, d, folder=".", *, duct_backend=None):
+        if duct_backend not in (None, "cpu", "metal", "verify", "auto", "adaptive"):
+            raise ValueError("invalid duct_backend")
         from ..kagero.pressure import _column, _read, inside
         self.d, folder = d, Path(folder)
         q = d["line"]
@@ -203,7 +206,7 @@ class Model:
                          "rectangle": rectangle}
                 k = next(k for k in shape if k in r)
                 v = r[k] if isinstance(r[k], list) else [r[k]]
-                self.duct[m] = duct(shape[k](*v))
+                self.duct[m] = duct(shape[k](*v), backend=duct_backend)
         if np.isnan(self.duct).any():
             raise InputError(f"no [[duct]] at s = {self.s[np.isnan(self.duct)][0]:g} m")
         # pumps: number, or metres, in each cell
@@ -411,23 +414,28 @@ class Result:
     influence: list             # (what, name, low, high, {kind: (at low, at high)})
 
 
-def run(d, folder=".", say=None) -> Result:
+def run(d, folder=".", say=None, *, workers=1, duct_backend=None) -> Result:
     """Compute the factors for the input d (``complete``) with their ranges. folder: where its files
-    are; say: function that is told about the progress."""
-    m = Model(d, folder)
+    are; say: progress callback. workers: threads for independent samples.
+    duct_backend selects cpu, auto, adaptive, metal or verify for geometric duct initialization.
+    """
+    m = Model(d, folder, duct_backend=duct_backend)
     case = m.solve()
     fit, fitted = m.fitted(case) if m.fit else (None, {})
     n = d["output"]["samples"] if m.ranges() or d["mixture"]["where"] == "unknown" else 0
     if say:
         say(f"{len(m.s)} cells, {len(m.names)} gauges, {n} variants")
     rng, values, a, b = np.random.default_rng(d["output"]["seed"]), [], [], []
-    for _ in range(n):
-        x = m.draw(rng)
+
+    def sample(x):
         c = m.solve(x)
+        return x, c.factor, m.fitted(c, x)[1] if m.fit else None
+
+    for x, result, measured in ordered(sample, (m.draw(rng) for _ in range(n)), workers):
         values.append(x)
-        a.append(c.factor)
+        a.append(result)
         if m.fit:
-            b.append(m.fitted(c, x)[1])
+            b.append(measured)
     influence = []
     for k, r in (m.ranges() if n else {}).items():
         lo, hi = (m.solve({k: v}).factor for v in r)

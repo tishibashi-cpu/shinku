@@ -215,6 +215,36 @@ class Scene {
   std::size_t n_objects() const { return objects_.size(); }
   std::size_t n_parts() const { return parts_.size(); }
 
+  const BVH& mesh(std::size_t part) const { return parts_.at(part).bvh; }
+
+  // Re-evaluate a device hint in the original local coordinates.
+  SceneHit refine(const Ray& ray, double t_min, std::int64_t oi, std::int64_t ti, bool guard) const {
+    if (oi >= 0 && std::size_t(oi) < objects_.size() && objects_[oi].kind == 0) {
+      const auto& in = instances_[objects_[oi].index];
+      const auto& part = parts_[in.part];
+      if (ti >= 0 && std::size_t(ti) < part.bvh.size() && part.bvh.valid(ti)) {
+        const Ray local{in.frame.to_local(ray.origin), in.frame.dir_to_local(ray.dir)};
+        const auto& tr = part.bvh.triangle(ti);
+        auto h = intersect(local, tr, t_min);
+        if (h && h->u > 1e-5 && h->v > 1e-5 && h->u + h->v < 1.-1e-5) {
+          // In overlapping chambers a valid FP32 candidate can lie behind a
+          // different surface. Use the refined hit only as a pruning bound.
+          if (guard) {
+            double limit = h->t + 1e-9 * (1. + std::fabs(h->t));
+            auto first = closest(ray, t_min, limit);
+            if (first.object >= 0) return first;
+            return closest(ray, t_min);
+          }
+          Vec3 n = cross(tr.b - tr.a, tr.c - tr.a);
+          if (dot(n, local.dir) > 0) n = -1.0 * n;
+          return SceneHit{h->t, static_cast<std::int32_t>(oi), ti, part.tags[ti], h->u, h->v,
+                          unit(in.frame.dir_to_global(n))};
+        }
+      }
+    }
+    return closest(ray, t_min);
+  }
+
   // Closest hit with t in (t_min, t_max). The triangle (skip_object,
   // skip_prim) of a mesh is ignored (the one a reflected ray starts from).
   SceneHit closest(const Ray& ray, double t_min = 1e-12,

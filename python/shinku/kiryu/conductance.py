@@ -18,11 +18,13 @@ through the real shape and needs neither.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 
 import numpy as np
 from scipy.stats import qmc
 
+from .. import _device
 from .chamber import Chamber, Shape
 from .gas import mean_speed
 from .port import Port, PortSpeed
@@ -152,14 +154,26 @@ def speed_at(chamber, inlet, pumps=None, speeds=None, gases=("H2", "N2", "CO", "
     return Port(scene, pumps, speeds, opening=inlet).speed(gases, n, temperature, seed)
 
 
-def duct(shape, gas="N2", temperature=293.15, n=4096) -> float:
+def duct(shape, gas="N2", temperature=293.15, n=4096, *, backend=None, stats=None) -> float:
     """Conductance times length of a long duct [m^4/s]: divide it by the length in m.
     shape: a ``Shape``, a diameter, or an outline (n, 2) of any form.
 
     In a long duct of constant section the density on the wall falls linearly, whatever
     the section (what arrives from both sides averages to it). The flow through a
     section is then (v / 8) times the integral, over its points and over the directions
-    in its plane, of the distance to the wall. n: points, about 0.2%."""
+    in its plane, of the distance to the wall. n: points, about 0.2%.
+
+    backend="metal" opts into experimental GPU edge selection on Apple Silicon.
+    auto and adaptive restrict Metal to eligible convex polygons. Pass a
+    mutable stats dictionary for selection diagnostics. None uses SHINKU_DEVICE.
+    "verify" also checks every distance against the CPU and raises on a
+    discrepancy. Scalar diameters always use the analytic expression.
+    """
+    backend = _device.resolve(backend)
+    if backend == "cuda":
+        raise ValueError("Kiryu duct does not support CUDA")
+    if stats is not None:
+        stats.update(selected="cpu", reason="analytic or CPU")
     if isinstance(shape, Shape):
         a = np.unique(np.round(np.concatenate([np.linspace(0, 2 * np.pi, 180, endpoint=False),
                                                shape.corners() % (2 * np.pi)]), 9))
@@ -178,14 +192,99 @@ def duct(shape, gas="N2", temperature=293.15, n=4096) -> float:
         cross = p[:, 0] + (x[:, 1:] - p[:, 1]) / d[:, 1] * d[:, 0]
     inside = np.sum(up & (x[:, :1] < cross), axis=1) % 2 == 1
     x, turn = x[inside], u[inside, 2]
-    total, m = 0.0, 64
-    for k in range(m):
-        phi = 2 * np.pi * (k + turn) / m
-        c, s = np.cos(phi)[:, None], np.sin(phi)[:, None]
-        e = p - x[:, None]
-        det = c * d[:, 1] - s * d[:, 0]
-        with np.errstate(divide="ignore", invalid="ignore"):
-            r = (e[..., 0] * d[:, 1] - e[..., 1] * d[:, 0]) / det
-            f = (e[..., 0] * s - e[..., 1] * c) / det
-        total += np.where((r > 0) & (f >= 0) & (f <= 1), r, np.inf).min(axis=1).mean()
+    m = 64
+
+    def integrate(mode):
+        value = 0.
+        for distances in _distances(p, d, x, turn, m, mode):
+            if mode == "metal" and not np.isfinite(distances).all():
+                raise ArithmeticError("nonfinite Metal distance")
+            value += distances.mean()
+        return value
+
+    automatic = backend in ("auto", "adaptive")
+    if backend == "adaptive":
+        _device.budget()
+    if automatic:
+        try:
+            backend, reason = _select(p, d, x, turn, backend)
+        except _device.FAILURES as error:
+            backend, reason = "cpu", str(error)
+    else:
+        reason = "explicit"
+    if automatic and backend == "metal":
+        try:
+            total = integrate("metal")
+        except _device.FAILURES as error:
+            backend, reason = "cpu", str(error)
+            total = integrate("cpu")
+    else:
+        total = integrate(backend)
+    if stats is not None:
+        stats.update(selected=backend, reason=reason, edges=len(p), rays=m*len(x))
     return float(mean_speed(gas, temperature) / 8 * area * total * 2 * np.pi / m)
+
+
+def _convex(p, d):
+    # A simple, strictly convex outline has one positive exit for an
+    # interior ray. Reject stars, collinear points and thin features.
+    from scipy.spatial import ConvexHull, QhullError
+
+    scale = np.ptp(p, axis=0).max()
+    if not scale or np.min(np.linalg.norm(d, axis=1)) < 1e-5 * scale:
+        return False
+    try:
+        hull = ConvexHull(p)
+    except QhullError:
+        return False
+    step = np.diff(np.r_[hull.vertices, hull.vertices[0]]) % len(p)
+    return (len(step) == len(p) and hull.volume > 1e-4 * scale**2
+            and (np.all(step == 1) or np.all(step == len(p)-1)))
+
+
+def _select(p, d, x, turn, mode):
+    if not (128 <= len(x) <= 4_000_000 and 16 <= len(p) <= 8192):
+        return "cpu", "size"
+    if len(x)*64*len(p) < 2_000_000 or not _convex(p, d):
+        return "cpu", "small or nonconvex"
+    from .. import _metal  # noqa: F401
+    if mode == "auto":
+        return "metal", "convex workload"
+    _, _, limit = _device.budget()
+    count = min(len(x), 4096)
+    directions = min(64, max(2, limit // count))
+
+    def probe(backend):
+        return tuple(_distances(p, d, x[:count], turn[:count], directions, backend))
+
+    key = ("duct", hashlib.sha256(p.tobytes()).hexdigest(), len(x))
+    cpu, gpu = _device.calibrate(key, lambda: probe("cpu"), lambda: probe("metal"))
+    return ("metal" if _device.profitable(cpu, gpu) else "cpu"), "calibrated"
+
+
+def _distances(p, d, x, turn, m, backend):
+    from .. import _kosen
+
+    if backend == "cpu":
+        for k in range(m):
+            phi = 2 * np.pi * (k + turn) / m
+            yield _kosen._duct_paths(p, d, x, np.cos(phi), np.sin(phi))
+        return
+    try:
+        from .. import _metal
+    except ImportError as exc:
+        raise RuntimeError("Build Shinku on macOS with SHINKU_BUILD_METAL=1") from exc
+    if len(x) == 0 or len(x) > 4_000_000:
+        raise ValueError("Metal requires 1 to 4,000,000 interior samples")
+    step = max(1, 1_000_000 // len(x))
+    for start in range(0, m, step):
+        rows = range(start, min(m, start + step))
+        phi = 2 * np.pi * (np.asarray(rows)[:, None] + turn) / m
+        c, s = np.cos(phi), np.sin(phi)
+        paths, _, _, _ = _metal.paths(p, d, x, c, s)
+        for i, distances in enumerate(paths):
+            if backend == "verify":
+                ref = _kosen._duct_paths(p, d, x, c[i], s[i])
+                if not np.array_equal(ref, distances) or not np.isfinite(distances).all():
+                    raise ArithmeticError(f"Metal mismatch at direction {start + i}")
+            yield distances

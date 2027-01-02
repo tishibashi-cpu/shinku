@@ -21,5 +21,16 @@ int main() {
     }
   }
   setenv("OMP_NUM_THREADS", "3", 1);
+  // Repeated calls with different closures must finish before the next call.
+  auto repeat = [] {
+    std::vector<int> counts(4096, 0);
+    for (int j = 0; j < 100; ++j) {
+      kosen::parallel_for(counts.size(), [&](std::int64_t i) { counts[i] += j; });
+    }
+    for (int value : counts) if (value != 4950) std::abort();
+  };
+  std::thread other(repeat);
+  repeat();
+  other.join();
   return kosen::thread_count() == 3 ? 0 : 1;
 }

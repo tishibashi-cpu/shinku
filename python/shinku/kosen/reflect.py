@@ -26,6 +26,7 @@ the polarization dependence of the reflectivity are not included.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from functools import cached_property
 
@@ -181,12 +182,30 @@ class _Spectrum:
         self.mid = 0.5 * (self.edges[1:] + self.edges[:-1])
         self.le = np.linspace(np.log(1e-3), np.log(1e8), 250)
         self.la = np.linspace(np.log(1e-6), np.log(np.pi / 2), 200)
+        # One private table per ordinary reflectivity. Threshold tables and
+        # stochastic results belong to each run. Never share writable arrays.
+        key = None
+        if type(refl) is Reflectivity:
+            arrays = (refl.log_e, refl.angle, refl.log_a, refl.values, self.edges, *self.w.values())
+            key = (refl.e_max, refl._ue, refl._ua, tuple(
+                (a.shape, a.dtype.str, hashlib.sha256(np.ascontiguousarray(a)).digest())
+                for a in arrays))
+            saved = getattr(refl, "_spectrum_cache", None)
+            if saved is not None and saved[0] == key:
+                self.mean = {k: v.copy() for k, v in saved[1].items()}
+                return
         e = np.exp(self.le)[:, None, None] * self.mid[None, None, :]
         self.mean = {k: np.empty((len(self.le), len(self.la))) for k in self.w}
+        grid = e[:, 0, :]
+        evaluate = (refl._at_energy(grid, native=True) if key is not None
+                    else lambda a: refl(grid, a))
         for j, a in enumerate(np.exp(self.la)):
-            r = refl(e[:, 0, :], a)
+            r = evaluate(a)
             for k, w in self.w.items():
                 self.mean[k][:, j] = r @ w
+
+        if key is not None:
+            refl._spectrum_cache = key, {k: v.copy() for k, v in self.mean.items()}
 
     def average(self, kind, pol, scale, angle):
         """Reflectivity averaged over the power or number spectrum."""
@@ -509,15 +528,37 @@ def _normals(scene, hits, ray, d):
 def _follow(scene, surfaces, rng, p, d, normal, tag, e, w, history, source, rec, out,
             max_reflections, roulette):
     w0 = w.copy()
+    # Only predict multiple bounces when every reflection is specular.
+    bulk = (isinstance(surfaces, Surface) and surfaces.sigma == 0 and not scene.unions
+            and hasattr(scene._core, "predict"))
+    pending = None
     for order in range(1, max_reflections + 1):
-        new, factor = np.empty_like(d), np.ones(len(e))
-        for surf, m in _by_surface(surfaces, scene, tag):
-            if np.any(m):
-                new[m], factor[m] = scatter(d[m], normal[m], e[m], surf, rng)
+        if isinstance(surfaces, Surface):
+            new, factor = scatter(d, normal, e, surfaces, rng)
+        else:
+            new, factor = np.empty_like(d), np.ones(len(e))
+            for surf, m in _by_surface(surfaces, scene, tag):
+                if np.any(m):
+                    new[m], factor[m] = scatter(d[m], normal[m], e[m], surf, rng)
         d, w = new, w * factor
-        h = scene.trace(p + 1e-9 * normal, d)
+        origin = p + 1e-9 * normal
+        if bulk:
+            from .scene import Hit
+            core = scene._core
+            if pending is None or not len(pending):
+                depth = min(getattr(core, "depth", 8), max_reflections-order+1)
+                pending = core.predict(origin, d, 1e-12, depth)
+            idx, pending = pending[0], pending[1:]
+            h = Hit(*core.refine(origin, d, 1e-12, idx))
+            predicted = core.ids[idx]
+            bad = (idx < 0) | (predicted[:, 0] != h.object) | (predicted[:, 1] != h.prim)
+            if bad.any():
+                pending[:, bad] = -1
+        else:
+            h = scene.trace(origin, d)
         hit = h.object >= 0
-        if not np.all(hit):
+        complete = np.all(hit)
+        if not complete:
             out["lost_photons"] += float(w[~hit].sum())
             out["lost_power"] += float((w * e)[~hit].sum() * E_CHARGE)
         p = p + h.t[:, None] * d
@@ -534,11 +575,15 @@ def _follow(scene, surfaces, rng, p, d, normal, tag, e, w, history, source, rec,
                      ("point", p), ("object", h.object), ("triangle", h.prim), ("tag", tag), ("u", h.u),
                      ("v", h.v), ("order", np.full(len(e), order)), ("history", history),
                      ("source", source)):
-            rec[k].append(v[hit])
+            rec[k].append(v if complete else v[hit])
         w = w * r
         low = w < roulette * w0
         live = hit & (w > 0) & (~low | (rng.random(len(w)) < 0.5))
         w = np.where(low, 2 * w, w)
+        if np.all(live):
+            continue
+        if bulk:
+            pending = pending[:, live]
         p, d, normal, tag, e, w, w0, history, source = (
             v[live] for v in (p, d, normal, tag, e, w, w0, history, source))
         if len(e) == 0:
