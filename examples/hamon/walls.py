@@ -24,10 +24,13 @@ out.mkdir(exist_ok=True)
 wall = Wall3D.read(here / "walls.wall3d")
 for name, shape in wall.shapes.items():
     current = wall_current(shape.outline())
-    hottest = np.abs(current.points[current.heat.argmax()])
-    print(f"{name:6} same power as a round pipe of {1e3 * current.radius:.2f} mm; at 1 W/m at most "
-          f"{current.heat.max():.2f} W/m^2, at |x| = {1e3 * hottest[0]:.0f}, "
-          f"|y| = {1e3 * hottest[1]:.0f} mm")
+    heat = current.heat
+    x, y = 1e3 * np.abs(current.points[heat.argmax()])
+    where = "everywhere"
+    if heat.max() > 1.001 * heat.min():
+        where = f"at most, at |x| = {x:.0f}, |y| = {y:.0f} mm"
+    print(f"{name:6} same power as a round pipe of {1e3 * current.radius:.2f} mm; at 1 W/m "
+          f"{heat.max():.2f} W/m^2 {where}")
 
 magnets = [(6, "Q1"), (15, "B1"), (24, "Q2"), (36, "Q3"), (45, "B2"), (54, "Q4")]
 sections = wall_sections(wall, read_materials(here / "materials.csv"), places=magnets)

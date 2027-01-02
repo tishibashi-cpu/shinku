@@ -203,14 +203,16 @@ sections = wall_sections(Wall3D.read("walls.wall3d"), read_materials("materials.
 ring = Ring(sections, circumference=60)          # magnets: (s, name); each section has the name of the nearest
 ```
 
-Evaluated is what lies between two equal cross sections (within 0.1 mm, `same`). Tapers, steps, places with a second tube inside, as the
+Evaluated is what lies between two equal cross sections (within 0.1 mm, `same`), also where the pipe goes over to the side at a small angle.
+`beam` takes the closed orbit as rows s, x, y (from SAD: `table.s`, `table.orbit`): in a chicane the pipe follows the beam, far from the
+reference orbit. Tapers, steps, places with a second tube inside, as the
 jaws of a collimator, and places without a material are `not evaluated`, each with its reason. A file of walls does not know bellows, gaps of
 flanges, pumping ports or cavities: these are not even in the list. `python3 examples/hamon/walls.py`, for an invented ring:
 
 ```text
-round  same power as a round pipe of 40.00 mm; at 1 W/m at most 3.98 W/m^2, at |x| = 34, |y| = 21 mm
-slots  same power as a round pipe of 34.02 mm; at 1 W/m at most 9.15 W/m^2, at |x| = 34, |y| = 9 mm
-box    same power as a round pipe of 31.38 mm; at 1 W/m at most 13.10 W/m^2, at |x| = 1, |y| = 30 mm
+round  same power as a round pipe of 40.00 mm; at 1 W/m 3.98 W/m^2 everywhere
+slots  same power as a round pipe of 34.02 mm; at 1 W/m 9.15 W/m^2 at most, at |x| = 34, |y| = 9 mm
+box    same power as a round pipe of 31.38 mm; at 1 W/m 13.10 W/m^2 at most, at |x| = 1, |y| = 30 mm
 
 sum of the evaluated parts: 43.99 W, loss factor 0.07033 V/pC, 87.98 eV per electron and turn
 0.5 A in 80 of 80 buckets, 1.25 to 1.25 nC, rms length 6 mm

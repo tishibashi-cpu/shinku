@@ -446,8 +446,7 @@ def test_sections_from_walls(tmp_path):
                    (10.001, 15, "b", "formula", "flat"), (15, 20, "b", "approximation", "flat"),
                    (20, 22, "b", "the cross section changes", ""),
                    (22, 30, "c", "approximation", "round"), (30, 30, "c", "step", ""),
-                   (30, 31, "c", "the beam is outside of the cross section", ""),
-                   (31, 40, "c", "the cross section changes", ""),
+                   (30, 40, "c", "the beam is outside of the cross section", ""),
                    (40, 42, "c", "approximation", "round"),
                    (42, 43, "c", "another tube inside", ""), (43, 48, "c", "approximation", "round"),
                    (48, 50, "c", "no material", "")]
@@ -458,7 +457,7 @@ def test_sections_from_walls(tmp_path):
 
     c = Ring(sections, 50).coverage()
     assert (c.formula, c.approximation) == pytest.approx((14.999, 20)) and c.not_listed == 0
-    assert c.reasons["the cross section changes"] == (2, pytest.approx(11)) and c.reasons["step"][0] == 2
+    assert c.reasons["the cross section changes"] == (1, pytest.approx(2)) and c.reasons["step"][0] == 2
     Ring(sections, 50).write(tmp_path / "r.csv", 1e9)
     assert tuple(read_sections(tmp_path / "r.csv")) == Ring(sections, 50).sections
 
@@ -469,6 +468,18 @@ def test_sections_from_walls(tmp_path):
     assert wall_sections(wall, read_materials(table), same=1e-6)[0].note == "the cross section changes"
     other = wall_sections(wall, read_materials(table), beam=(0.1, 0))
     assert [(s.start, s.end) for s in other if s.evaluated] == [(30, 31)]
+
+    # an orbit that goes with the pipe to the side and back, and one beside the axis
+    orbit = np.array([[0, 0, 0], [30, 0, 0], [30, 0.1, 0], [31, 0.1, 0], [40, 0, 0], [50, 0, 0]])
+    aside = [s for s in wall_sections(wall, read_materials(table), beam=orbit)
+             if s.evaluated and s.start >= 30 and s.end <= 42]
+    assert aside[0].start == 30 and aside[-1].end == 42
+    assert all(s.radius == pytest.approx(0.04, rel=2e-3) for s in aside)
+    orbit[:, 2] = 0.02
+    first = wall_sections(wall, read_materials(table), beam=orbit)[0]
+    assert first.radius == pytest.approx(0.04 * (1 - 0.25) / (1 + 0.25), rel=2e-3)
+    with pytest.raises(ValueError, match="beam"):
+        wall_sections(wall, [], beam=(0, 0, 0))
 
 
 def test_sections_from_walls_errors(tmp_path):

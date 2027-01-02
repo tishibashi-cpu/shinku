@@ -1,0 +1,104 @@
+start,end,name,conductivity,thickness,source,note
+0,15.543,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+15.839,18.334,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+18.334,19.625,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+19.625,21.82,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+21.82,26.69,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+26.69,29.504,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+29.504,61.385,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+61.385,66.255,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+66.255,80.131,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+80.552,82.549,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+82.549,83.249,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+83.249,88.159,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+88.579,115.904,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+115.904,118.895,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+118.895,120.672,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+120.672,125.341,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+125.341,151.872,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+151.872,152.572,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+152.572,164.084,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+164.504,253.445,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+253.865,497.724,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+498.144,628.275,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+628.696,658.307,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+658.307,687.609,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+687.919,753.81,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+754.12,836.357,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+836.667,872.966,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+872.966,880.446,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+880.866,1008.366,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+1008.786,1252.645,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+1253.065,1383.196,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+1383.617,1399.694,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+1399.694,1403.978,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+1403.978,1427.227,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+1427.227,1430.643,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+1430.903,1439.479,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+1439.74,1448.241,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+1448.551,1457.078,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+1457.388,1465.99,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+1466.25,1474.751,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+1475.061,1488.018,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+1488.196,1530.649,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+1530.947,1543.804,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+1544.114,1552.64,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+1552.951,1561.477,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+1561.787,1570.314,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+1570.624,1580.438,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+1580.753,1616.01,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+1616.01,1621.612,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+1621.612,1622.797,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+1622.797,1627.523,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+1627.523,1629.043,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+1629.043,1639.593,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+1640.014,1711.027,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+1711.027,1712.727,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+1712.727,1738.954,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+1738.954,1739.096,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+1739.096,1762.813,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+1763.233,1787.172,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+1787.172,1788.872,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+1788.872,1815.041,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+1815.041,1815.099,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+1815.099,1838.958,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+1839.378,1868.061,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+1868.061,1869.477,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+1869.477,2006.181,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+2006.601,2136.733,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+2137.153,2174.592,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+2174.592,2176.022,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+2176.232,2185.297,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+2185.607,2194.723,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+2195.033,2204.149,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+2204.459,2207.525,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+2207.735,2210.546,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+2210.546,2229.941,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+2229.941,2233.811,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+2233.811,2241.306,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+2241.306,2245.48,copper,5.8e+07,0.004,assumed: copper in straight sections,coating of TiN left out
+2245.48,2261.894,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+2262.149,2343.947,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+2344.257,2380.512,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+2380.512,2387.992,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+2388.412,2515.912,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+2516.331,2544.971,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+2544.971,2546.09,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+2546.09,2616.131,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+2616.131,2617.832,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+2617.832,2659.205,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+2659.205,2659.28,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+2659.28,2712.194,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+2712.194,2713.283,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+2713.283,2759.279,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+2759.699,2788.238,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+2788.238,2788.313,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+2788.313,2854.031,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+2854.451,2865.979,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+2865.979,2866.679,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+2866.679,2924.384,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+2929.274,2930.774,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+2931.073,2932.723,aluminium alloy,3.1e+07,0.004,types of the bellows,coating of TiN left out
+2933.143,2937.53,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+2937.95,3001.425,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out
+3001.87,3016.307,copper,5.8e+07,0.004,types of the bellows,coating of TiN left out

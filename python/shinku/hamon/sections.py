@@ -81,7 +81,7 @@ class Coverage:
     not_evaluated: float        # of the sections with this status
     not_listed: float           # of the ring where there is no section
     devices: tuple              # names of the devices with a part that is not evaluated
-    steps: tuple                # positions [m] where radius or shape jump between two evaluated sections
+    steps: tuple                # positions [m] where the shape, or else the radius, jumps
     reasons: dict               # why not evaluated (note): number of sections and their length
 
     @property
@@ -152,7 +152,7 @@ class Ring:
         for a, b in zip(walls, walls[1:] + walls[:1]):
             meet = (b.start - a.end) % self.circumference
             if (a.evaluated and b.evaluated and min(meet, self.circumference - meet) < _NEAR
-                    and (a.radius, a.shape) != (b.radius, b.shape)):
+                    and (a.shape != b.shape if a.shape and b.shape else a.radius != b.radius)):
                 steps.append(b.start)
         reasons = {}
         for s in self.sections:

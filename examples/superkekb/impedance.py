@@ -16,24 +16,14 @@ from shinku import Lattice
 from shinku.hamon.heating import wall_heating
 from shinku.hamon.loss import GaussianBunch
 from shinku.hamon.sections import Ring
-from shinku.hamon.walls import Material, wall_sections
+from shinku.hamon.walls import Material, read_materials, wall_sections
 from shinku.kosen.wall3d import Wall3D
 
 HERE = Path(__file__).parent
 out = Path(sys.argv[1] if len(sys.argv) > 1 else "tables")
 out.mkdir(exist_ok=True)
 
-COPPER, ALUMINIUM = ("copper", 5.8e7), ("aluminium alloy", 3.1e7)      # S/m; the alloy is assumed
-THICKNESS = 4e-3                                                # assumed; matters only below 1 MHz
 BUNCHES = 1990
-
-
-def arcs(table, name):
-    """(start, end) of the arcs: main bends with gaps of less than 100 m."""
-    at = [i for i, n in enumerate(table.name) if n.split(".")[0] == name]
-    start = table.s[at]
-    gap = np.flatnonzero(np.diff(start) > 100)
-    return list(zip(start[np.r_[0, gap + 1]], (start + table.param["L"][at])[np.r_[gap, len(at) - 1]]))
 
 
 def unknown(wall):
@@ -58,20 +48,6 @@ def without(pieces, holes):
     return out
 
 
-def materials(table, ring):
-    """HER: copper. LER: aluminium alloy in the arcs, copper in the straight sections; coating of TiN."""
-    end = table.s[-1]
-    if ring == "HER":
-        return [Material(0, end, *COPPER, THICKNESS, source="copper everywhere")]
-    note, source = "coating of TiN left out", "arcs aluminium alloy, straight sections copper"
-    pieces, last = [], 0.0
-    for a, b in arcs(table, "B2P"):
-        pieces += [(last, a, COPPER), (a, b, ALUMINIUM)]
-        last = b
-    return [Material(a, b, *what, THICKNESS, source=source, note=note)
-            for a, b, what in [*pieces, (last, end, COPPER)]]
-
-
 for ring, file, line, current, length in (("LER", "sler_1802_60_1", "ASC", 1.599, 5.3e-3),
                                           ("HER", "sher_5781_60_1", "ASCE", 1.198, 5.7e-3)):
     table = Lattice(HERE / f"{file}.sad", line).table
@@ -79,7 +55,12 @@ for ring, file, line, current, length in (("LER", "sler_1802_60_1", "ASC", 1.599
     magnets = [(s + x / 2, n) for s, x, n, t in zip(table.s, size, table.name, table.type)
                if x > 0 and t in ("BEND", "QUAD", "MULT", "CAVI")]
     wall = Wall3D.read(HERE / f"{file}.wall3d")
-    sections = wall_sections(wall, without(materials(table, ring), unknown(wall)), places=magnets,
+    if ring == "LER":       # how this was made: docs/results/superkekb.md
+        materials = read_materials(HERE / "ler_materials.csv")
+    else:
+        materials = [Material(0, table.s[-1], "copper", 5.8e7, 4e-3, source="copper everywhere")]
+    orbit = np.stack([table.s, table.orbit[:, 0], table.orbit[:, 2]], axis=1)
+    sections = wall_sections(wall, without(materials, unknown(wall)), beam=orbit, places=magnets,
                              circumference=table.s[-1])
     heat = wall_heating(Ring(sections, table.s[-1]), GaussianBunch(length), current, BUNCHES)
     heat.write(out / f"{ring.lower()}_wall_heating.csv")

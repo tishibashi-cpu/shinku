@@ -278,20 +278,24 @@ in 1990 equal bunches.
 |---|---|---|
 | Current | 1.599 A | 1.198 A |
 | Bunch length (rms) | 5.3 mm | 5.7 mm |
-| Evaluated length | 2674 m (89 %) | 2853 m (95 %) |
-| Loss factor of it | 3.26 V/pC | 3.93 V/pC |
-| **Power of it** | **42 kW** | **28 kW** |
+| Evaluated length | 2674 m (89 %) | 2854 m (95 %) |
+| Loss factor of it | 3.39 V/pC | 3.93 V/pC |
+| **Power of it** | **44 kW** | **28 kW** |
 | In the pipes of the arcs | 17.5 W/m | 10.9 W/m |
-| Not evaluated: tapers and steps | 296 m | 112 m |
-| Not evaluated: cavities, chambers at the collision point | 40 m | 49 m |
-| Not evaluated: jaws of collimators, other | 7 m | 2 m |
+| Not evaluated: tapers and steps | 276 m | 110 m |
+| Not evaluated: material not known (cavities, chambers at the collision point, gate valves of the LER) | 62 m | 50 m |
+| Not evaluated: jaws of collimators | 5 m | 2 m |
 
 This is **not the loss of the ring**. Bellows, gaps of flanges, pumping ports, collimators, tapers and cavities are not in it, and
 together they can take more than the walls. There are about 1000 bellows in each ring.
 
-- Assumed: HER copper (5.8 × 10⁷ S/m). LER aluminium alloy (3.1 × 10⁷ S/m) in the arcs and copper in the straight sections; its coating of TiN is left
-  out. The power goes with 1/√conductivity, so 10 % in the conductivity are 5 % in the power.
-- With aluminium alloy also in the straight sections at the collision point and opposite to it, the LER loses 44 kW instead of 42.
+- Assumed: HER copper (5.8 × 10⁷ S/m). LER aluminium alloy (3.1 × 10⁷ S/m, 2072 m) or copper (602 m), as in
+  `examples/superkekb/ler_materials.csv`; its coating of TiN is left out. The power goes with 1/√conductivity, so 10 % in the conductivity are 5 % in the power.
+- The materials of the LER come from the types of the bellows in [SKEKB_Layout](https://github.com/tishibashi-cpu/SKEKB_Layout): `Al` between pipes of
+  aluminium alloy, `Cu` between pipes of copper, `Al_Cu` where one changes to the other. The arcs are of alloy, but also much of the
+  straight sections at the collision point and opposite to it. Where the type says nothing (231 m next to the cavities and around them), copper is assumed.
+- The beam is on the closed orbit of SAD. In the chicane that corrects the circumference of the LER (658 to 672 m) orbit and pipe are up to 135 mm beside
+  the reference orbit.
 - The cross sections count as they are, with their side chambers: the LER pipe of 90 mm height takes as much as a round one of 88 mm, the HER pipe
   of 104 × 50 mm as much as a round one of 52 mm.
 - Each bunch is alone here. With the fields of the others, in even distances, the power changes by 0.1 %.
